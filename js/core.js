@@ -89,17 +89,17 @@
 
   // ---------- view / projection ----------
   // World: x right, y down (CSS px), Z depth in px (0 = front glass, D = back glass).
-  const V = (J.view = { W: 1, H: 1, cx: 0, cy: 0, D: 1, k: 0.4, surf0: 0, floor: 0, slope: 0, u: 1, level: 1, portrait: false });
+  const V = (J.view = { W: 1, H: 1, cx: 0, cy: 0, D: 1, k: 0.4, surf0: 0, floor: 0, slope: 0, u: 1, level: 1, mobile: false });
   J.layout = (W, H) => {
     V.eye = 0;
-    V.W = W; V.H = H; V.portrait = H > W * 1.15;
-    V.cx = W * 0.5; V.cy = H * (V.portrait ? 0.4 : 0.42);
-    V.k = V.portrait ? 0.32 : 0.42;
+    V.W = W; V.H = H; V.mobile = J.coarse || Math.min(W, H) <= 560;
+    V.cx = W * 0.5; V.cy = H * (V.mobile ? 0.4 : 0.42);
+    V.k = V.mobile ? 0.36 : 0.42;
     V.D = Math.min(W, H) * 0.9;
     V.camDist = (V.D * (1 - V.k)) / V.k;
     V.surf0 = H * 0.012; V.floor = H * 0.975; V.slope = H * 0.05;
     V.u = J.clamp(Math.sqrt(W * H) / 600, 0.72, 1.7);
-    V.fishK = V.portrait ? 1.3 : W < 900 ? 1.15 : 1.0;
+    V.fishK = V.mobile ? 1.15 : 1.0;
   };
   // true perspective: the eye sits camDist in front of the glass (matches the Three.js camera)
   J.pz = (Z) => V.camDist / (V.camDist + Z);

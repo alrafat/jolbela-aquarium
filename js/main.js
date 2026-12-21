@@ -19,6 +19,7 @@
   }
   function rebuild() {
     const [W, H] = size();
+    const previous = { ...J.view };
     const keepLevel = J.view.level || 1;
     J.layout(W, H); J.view.level = keepLevel;
     const dpr = window.devicePixelRatio || 1;
@@ -26,7 +27,7 @@
     scene = J.makeCanvas(W * J.rs, H * J.rs); sg = scene.getContext('2d');
     J.field.resize(W, H); J.flow.resize(W, H);
     J.world.build();
-    J.life.populate();
+    J.life.populate(previous);
     J.habitat.build();
     glass = J.makeCanvas(Math.ceil(W / 3), Math.ceil(H / 3)); glassG = glass.getContext('2d'); glassVer++;
     glow = J.makeCanvas(Math.ceil(W / 2), Math.ceil(H / 2)); glowG = glow.getContext('2d');
@@ -210,6 +211,7 @@
         case 'clump': Wd.drawClump(g, o, t); break;
         case 'tuft': Wd.drawTuft(g, o, t); break;
         case 'floater': Wd.drawFloater(g, o, t); break;
+        case 'reef': J.reef.draw(g, o); break;
         case 'worm': case 'outlet': case 'stone': case 'flea': J.habitat.draw(g, o); break;
         case 'fish': L.drawFish(g, o, t); break;
         case 'shrimp': L.drawShrimp(g, o, t); break;
@@ -223,16 +225,52 @@
     drawWaterTools(g, t);
   }
 
-  // Use one sharp, screen-space label for both renderers.
-  const tag = document.getElementById('nameTag');
+  // Project the labels through the same camera and pinch zoom as the tank.
+  // Only the Details button catches input, so a name never blocks stroking.
+  const labels = document.getElementById('fishLabels');
+  const details = document.getElementById('nameTag');
+  const tags = new Map();
+  const measure = document.createElement('canvas').getContext('2d');
+  measure.font = '650 12px system-ui';
   function nameTag() {
-    const f = J.life.touched || J.life.companion;
-    const time = f && (J.life.touched ? f.visit : f.nameT);
-    tag.hidden = !f || !(time > 0) || J.mode.still || (!J.life.touched && !f.record.name);
-    if (tag.hidden) return;
-    const label = J.life.label(f);
-    if (tag.textContent !== label) tag.textContent = label;
-    tag.style.opacity = String(Math.min(1, time));
+    const L = J.life, V = J.view, z = J.zoom;
+    details.hidden = !L.touched || J.mode.still || J.mode.feed || J.mode.glass;
+    for (const [f, el] of tags) {
+      if ((!f.record.name && f !== L.touched) || !L.groups[f.sp].includes(f)) {
+        el.remove(); tags.delete(f);
+      }
+    }
+    if (J.mode.still) return;
+    for (const f of L.fish) {
+      const selected = f === L.touched;
+      if (!selected && !f.record.name) continue;
+      let el = tags.get(f);
+      if (!el) {
+        el = document.createElement('span');
+        tags.set(f, el); labels.append(el);
+      }
+      const text = L.label(f);
+      if (el.textContent !== text) {
+        el.textContent = text;
+        el.margin = measure.measureText(text).width / 2 + 5;
+      }
+      const pt = L.toScreen(f);
+      const x = z.x + (pt.x - z.x) * z.z, y = z.y + (pt.y - z.y) * z.z;
+      const height = f.len * J.pz(f.Z) * z.z * f.S.top[6];
+      const offscreen = x < 0 || x > V.W || y < 0 || y > V.H;
+      el.hidden = offscreen;
+      const margin = Math.min(V.W/2, el.margin);
+      const labelX = J.clamp(x, margin, V.W - margin);
+      const labelY = Math.max(12, y - height * 0.68);
+      el.style.transform = 'translate3d(' + labelX + 'px,' + labelY + 'px,0) translate(-50%,-50%)';
+      if (selected) {
+        details.hidden ||= offscreen;
+        const above = y - height - 33;
+        const top = above < 70 ? y + height + 31 : above;
+        details.style.transform = 'translate3d(' + J.clamp(x, 51, V.W - 51) + 'px,' +
+          Math.min(top, V.H - 102) + 'px,0) translate(-50%,-50%)';
+      }
+    }
   }
 
   // ---------- loop ----------

@@ -101,6 +101,10 @@ float causticF(vec2 uv, float time){
     float env = 0.12 + 0.88 * (1.0 - tt) * (1.0 - tt);
     float lat = aWave.y * env * sin(aWave.x - (1.0 - tt) * 3.6) + aWave.z * (0.5 - position.x) * (0.5 - position.x) * 0.9;
     if (aFin > 0.5 && aFin < 1.5) { float tail = max(-0.5 - position.x, 0.0); lat += tail * aWave.y * 2.4 * sin(aWave.x - 3.6 - tail * 2.5); }
+    if (aFin > 0.5 && aFin < 2.5) {
+      float flutter = sin(uTime * 4.1 + aWave.x * 0.3 + position.y * 16.0 + position.x * 7.0);
+      transformed.z += aFw * aFw * flutter * 0.055;
+    }
     if (aFin > 2.5 && aFin < 4.5) { lat += aFw * (0.42 + 0.58 * sin(uTime * 5.0 + aWave.x * 0.37 + aFin)) * 0.075 * (aFin > 3.5 ? -1.0 : 1.0); }
     if (aFin > 4.5) { lat += aFw * sin(uTime * 1.6 + aWave.x * 0.1 + position.x * 6.0) * 0.25; transformed.y += aFw * sin(uTime * 1.3 + aWave.x * 0.1) * 0.06; }
     // Open the lower jaw while eating; leave the upper lip and eye fixed.
@@ -281,8 +285,8 @@ void main(){
   function wallTex(V) {
     return canvasTex(512, 512, (g, w, h) => {
       const wall = g.createRadialGradient(w * 0.46, -h * 0.19, 0, w * 0.46, 0, h * 1.02);
-      wall.addColorStop(0, '#40c7c8'); wall.addColorStop(0.36, '#106782');
-      wall.addColorStop(0.72, '#07364d'); wall.addColorStop(1, '#031e2b');
+      wall.addColorStop(0, '#51e0eb'); wall.addColorStop(0.36, '#076995');
+      wall.addColorStop(0.72, '#052e59'); wall.addColorStop(1, '#04182d');
       g.fillStyle = wall; g.fillRect(0, 0, w, h);
       const R = J.seeded(17);
       // Out-of-focus beds of ribbon plants beyond the last rocks.
@@ -327,6 +331,41 @@ void main(){
         poly([[0.09, -0.04], [0.88, 0.02], [0.9, 0.36], [0.09, 0.32]], gr);
       } else if (emissive) {
         return;
+      } else if (sp === 'angel') {
+        // Irregular ink patches and a tangerine crown on a pearl base.
+        poly([[.14,1],[.83,1],[1,.17],[.75,.04],[.64,.41],[.42,.2]], '#ff6715');
+        for (const [x,y,r] of [[.16,.4,.095],[.23,-.33,.12],[.38,-.62,.08],[.52,.37,.095],[.56,.65,.07],[.61,-.15,.045],[.8,-.38,.038]]) {
+          for (const side of [0,1]) {
+            g.fillStyle = '#151929'; g.beginPath();
+            g.ellipse(x*w, sideY(y,side), r*w*.8, r*w*.51, side ? -.45 : .45, 0, 6.283); g.fill();
+          }
+        }
+      } else if (sp === 'discus') {
+        for (const side of [0,1]) {
+          for (let n = -6; n <= 6; n++) {
+            g.strokeStyle = n % 2 ? '#ef4e32' : '#bb2953';
+            g.lineWidth = 4 + R()*3; g.lineCap = 'round'; g.beginPath();
+            for (let k = 0; k <= 90; k++) {
+              const u = k/100, v = n*.133 + .05*Math.sin(22*u+n*.56) + .032*Math.sin(53*u+n);
+              if (k === 0 || R() < .036) g.moveTo(u*w,sideY(v,side));
+              else g.lineTo(u*w,sideY(v,side));
+            }
+            g.stroke();
+          }
+        }
+        band(.84,.89,-.65,.8,'#12344fa6');
+      } else if (sp === 'loach') {
+        for (const [x, width, lean] of [[.16,.18,.11],[.48,.19,.04],[.76,.15,.105]]) {
+          poly([[x-lean,1],[x+width,1],[x+width+lean,-1],[x+lean,-1]], '#15172b');
+        }
+      } else if (sp === 'betta') {
+        for (const side of [0,1]) {
+          for (let i = 0; i < 200; i++) {
+            const u = R()*.79, v = R()*1.5-.53;
+            g.fillStyle = i%5 ? '#4bffefd4' : '#d8fbff';
+            g.beginPath(); g.ellipse(u*w,sideY(v,side), 3+R()*6, 2+R()*2, 0, 0, 6.283); g.fill();
+          }
+        }
       } else if (sp === 'ember') {
         band(0.0, 1.0, -0.2, 0.5, 'rgba(255,120,60,0.35)');
       } else if (sp === 'rummy') {
@@ -409,14 +448,23 @@ void main(){
       for (let r = 0; r < rows; r++) for (let k = 0; k < K - 1; k++) { const a = start + r * K + k, b = a + K; fi.push(a, b, a + 1, b, b + 1, a + 1); }
     };
     const plain = (al) => (q, v) => [fc0[0], fc0[1], fc0[2], al * (1 - q * 0.45)];
+    // Folded silk fins, with a cobalt root, magenta membrane and pale rim.
+    const silk = (q, v) => {
+      const fold = .5 + .5 * Math.cos(v * 64 + q * 3);
+      if (q > .96) return [.47, .93, 1, .8];
+      return [.12 + .86*q, .05 + .36*fold*(1-q), .98 - .62*q + .27*fold, .7 + fold*.22];
+    };
     // caudal
     {
-      const K = 33, base = [], outer = [], L = S.tail, spread = S.tail * (sp === 'guppy' ? 0.85 : 0.55), fork = S.fork * 4.6;
+      const K = 33, base = [], outer = [], L = S.tail, spread = S.spread || S.tail * (sp === 'guppy' ? 0.85 : 0.55), fork = S.fork * 4.6;
       for (let k = 0; k < K; k++) {
         const v = k / (K - 1), yv = 1 - 2 * v;
         base.push([-0.49, yv * prof(S.top, 0.02) * 0.9, 0]);
         const depth = fork > 0.01 ? L * (1 - fork * (1 - Math.abs(yv))) : L * (0.57 + 0.43 * Math.sqrt(Math.max(0, 1 - yv * yv)));
-        outer.push([-0.5 - depth, yv * spread, 0.005 * Math.sin(v * 32)]);
+        if (sp === 'betta') {
+          const angle = yv * 1.48, flute = Math.cos(v * 64);
+          outer.push([-.48 - L * Math.cos(angle) * (1 + .055 * flute), spread * Math.sin(angle), .054 * flute]);
+        } else outer.push([-0.5 - depth, yv * spread, 0.005 * Math.sin(v * 32)]);
       }
       let colour = plain(sp === 'neon' || sp === 'rummy' || sp === 'cory' ? 0.42 : 0.62);
       if (sp === 'rummy') colour = (q, v) => { const a = Math.abs(1 - 2 * v); const blk = (a < 0.18 && q > 0.15) || (a > 0.55 && a < 0.8 && q > 0.35); return blk ? [0.05, 0.05, 0.06, 0.85] : [0.95, 0.95, 0.95, 0.55 * (1 - q * 0.3)]; };
@@ -425,20 +473,31 @@ void main(){
         return spots ? [0.09, 0.12, 0.22, 0.85] : [1, 1, 1, 0.86 - q * 0.18];
       };
       if (sp === 'rainbow') colour = (q) => [0.98, 0.72, 0.25, 0.65 - q * 0.2];
-      strip(base, outer, 1, colour, sp === 'guppy' ? 5 : 3);
+      if (sp === 'betta') colour = silk;
+      strip(base, outer, 1, colour, sp === 'betta' ? 12 : sp === 'guppy' ? 5 : 3);
     }
     // dorsal and anal
     const ridge = (t0, t1, hgt, sign, type, colour) => {
-      const K = 7, base = [], outer = [];
+      const K = S.spread ? 29 : 7, base = [], outer = [];
       for (let k = 0; k < K; k++) {
         const v = k / (K - 1), t = t0 + (t1 - t0) * v, y = (sign > 0 ? prof(S.top, t) : -prof(S.bot, t)) * 0.92;
         base.push([t - 0.5, y, 0]);
         const hh = hgt * (v < 0.25 ? 0.4 + (v / 0.25) * 0.6 : 1 - (v - 0.25) * 0.55);
-        outer.push([t - 0.5 - hgt * 0.45 * v, y + sign * hh, 0]);
+        if (sp === 'angel') {
+          const sail = Math.pow(Math.sin(Math.PI * Math.pow(v, .67)), 1.8);
+          outer.push([t - .5 - .32*sail, y + sign*hgt*sail, .025*sail]);
+        } else if (sp === 'betta') {
+          outer.push([t - .5 - .33*v, y + sign*hgt*Math.pow(v,.46)*(1+.13*Math.cos(v*32)), .04*Math.sin(v*32)]);
+        } else if (sp === 'discus') {
+          outer.push([t - .5 - .08*v, y + sign*hgt*Math.sin(v*2.82), 0]);
+        } else outer.push([t - 0.5 - hgt * 0.45 * v, y + sign * hh, 0]);
       }
-      strip(base, outer, type, colour, 2);
+      strip(base, outer, type, colour, S.spread ? 7 : 2);
     };
     let dCol = plain(0.5);
+    if (sp === 'betta') dCol = silk;
+    if (sp === 'angel') dCol = q => [1, .72 + q*.26, .37 + q*.58, .8 - .35*q];
+    if (sp === 'discus') dCol = q => q > .82 ? [.04,.86,.95,.93] : [.98,.19,.09,.74];
     if (sp === 'gourami') dCol = (q) => [J.lerp(0.9, 1, q), J.lerp(0.58, 0.85, q), J.lerp(0.25, 0.45, q), 0.42 - q * 0.12];
     if (sp === 'guppy') dCol = (q) => [1, 1, 1, 0.75 - q * 0.2];
     if (sp === 'rainbow') dCol = (q) => [J.lerp(0.4, 0.95, q), J.lerp(0.45, 0.6, q), J.lerp(0.8, 0.25, q), 0.62];
@@ -453,8 +512,13 @@ void main(){
       const outer = [[x - L * 0.6, y - 0.01, z + side * L * 0.55], [x - L, y - 0.03, z + side * L * 0.7], [x - L * 0.75, y - 0.05, z + side * L * 0.45]];
       strip(base, outer, side > 0 ? 3 : 4, plain(0.45), 2);
     }
-    // pelvic: the gourami's long feelers, small fins for the rest
-    if (sp === 'gourami') {
+    // Trailing ventral filaments
+    if (sp === 'angel' || sp === 'betta') {
+      for (const side of [-1,1]) {
+        const y = -prof(S.bot, .73)*.93, z = side*.03, tip = sp === 'angel' ? -.86 : -.43;
+        strip([[.24,y,z],[.20,y,z]], [[-.10,tip,z*3],[-.11,tip,z*3]], 5, plain(.88), 12);
+      }
+    } else if (sp === 'gourami') {
       for (const side of [-1, 1]) {
         const t = 0.74, x = t - 0.5, y = -prof(S.bot, t) * 0.95, z = side * 0.02;
         const base = [[x, y, z], [x - 0.012, y, z]], outer = [[x - 0.62, y - 0.28, z * 3], [x - 0.63, y - 0.285, z * 3]];
@@ -466,7 +530,7 @@ void main(){
         strip([[x + 0.015, y, z], [x - 0.015, y, z]], [[x - 0.07, y - 0.06, z * 1.6], [x - 0.09, y - 0.05, z * 1.6]], 2, plain(0.4), 2);
       }
     }
-    if (sp === 'cory') for (const side of [-1, 1]) strip([[0.49, -0.04, side * 0.02], [0.48, -0.045, side * 0.02]], [[0.53, -0.1, side * 0.05], [0.525, -0.105, side * 0.05]], 2, () => [0.85, 0.8, 0.7, 0.9], 1);
+    if (sp === 'cory' || sp === 'loach') for (const side of [-1, 1]) strip([[0.49, -0.04, side * 0.02], [0.48, -0.045, side * 0.02]], [[0.53, -0.1, side * 0.05], [0.525, -0.105, side * 0.05]], 2, () => [0.85, 0.8, 0.7, 0.9], 1);
     const fins = new T.BufferGeometry();
     fins.setAttribute('position', new T.Float32BufferAttribute(fp, 3)); fins.setAttribute('color', new T.Float32BufferAttribute(fc, 4));
     fins.setAttribute('aFin', new T.Float32BufferAttribute(ff, 1)); fins.setAttribute('aFw', new T.Float32BufferAttribute(fW, 1));
@@ -575,7 +639,7 @@ void main(){
       renderer.outputColorSpace = T.LinearSRGBColorSpace;
       renderer.setClearColor(0x000000, 0);
       U.uCausCol.value = new T.Vector3(1, 1, 1); U.uSunDir.value = new T.Vector3(-0.25, 1, 0.3).normalize(); U.uSunCol.value = new T.Vector3(0.85, 0.84, 0.76);
-      U.uAmb.value = new T.Vector3(0.34, 0.42, 0.4); U.uFogCol.value = new T.Vector3(0.025, 0.19, 0.26);
+      U.uAmb.value = new T.Vector3(0.34, 0.42, 0.4); U.uFogCol.value = new T.Vector3(0.018, 0.16, 0.28);
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); S3.lost = true; });
       S3.ok = true;
       return true;
@@ -924,7 +988,14 @@ void main(){
   float depth = clamp((uv.y - uSurfB) / max(1.0 - uSurfB, 0.01), 0.0, 1.0);
   col = mix(col, uFog, (uFogAmt * (0.55 + 0.6 * depth) + (1.0 - uClar) * 0.16) * water);
   float onFloor = 1.0 - smoothstep(uFloorF - 0.004, uFloorF + 0.012, uv.y);
-  col += uRayCol * rays(uv) * uRay * 0.26 * water * onFloor;
+  // Scattered light under the rippling ceiling.
+  float beam = rays(uv);
+  float ripples = sin(uv.x*41.0 + sin(uv.y*198.0+uTime)*2.0 + uTime*.58)
+                + sin(uv.y*250.0 + sin(uv.x*25.0-uTime*.57)*4.0);
+  float crest = pow(max(0.0,1.0-abs(ripples)*.84),5.0);
+  float surface = (1.0-smoothstep(sf,uSurfB+.045,uv.y))*water;
+  col += vec3(.24,.75,.88)*crest*surface*uSpec*.42;
+  col += mix(uRayCol,vec3(.4,.88,1.0),.30) * beam * uRay * .34 * water * onFloor;
   float sl = clamp(-(g.x * 0.7 + g.y) * 6.0, -0.4, 0.6);
   col *= 1.0 + sl * 0.5 * water;
   vec3 n = normalize(vec3(-g * 26.0, 1.0));
@@ -964,7 +1035,7 @@ void main(){
     U.uCaus.value = env.caus * o.caus * 0.9; U.uCausCol.value.set(env.causCol[0], env.causCol[1], env.causCol[2]);
     // haze grows with depth and murk; blackwater turns it tea-coloured
     const clar = set.clarity, black = set.blackwater || 0;
-    const fogC = J.mix3([0.025, 0.19, 0.26], [0.24, 0.17, 0.07], black);
+    const fogC = J.mix3([0.018, 0.16, 0.28], [0.24, 0.17, 0.07], black);
     scene.fog.color.setRGB(fogC[0], fogC[1], fogC[2]); U.uFogCol.value.set(fogC[0], fogC[1], fogC[2]);
     scene.fog.near = V.camDist + 20; scene.fog.far = V.camDist + V.D * (1.55 + clar * 0.9);
     U.uFogNear.value = scene.fog.near; U.uFogFar.value = scene.fog.far; U.uFogMax.value = 1;
@@ -1069,7 +1140,7 @@ void main(){
       P.geometry.setDrawRange(0, n);
     };
     const stillK = L.finger.stillness ? 1.4 : 1;
-    fillPts(built.parts, L.parts, (p, n, pa, sa, aa, ca) => { pa.set([p.x, -p.y, -p.Z], n * 3); sa[n] = p.s * 2.4; aa[n] = p.a * (0.7 + 0.3 * Math.sin(p.tw)) * stillK; ca.set([0.93, 0.92, 0.84], n * 3); });
+    fillPts(built.parts, L.parts, (p, n, pa, sa, aa, ca) => { pa.set([p.x, -p.y, -p.Z], n * 3); sa[n] = p.s * (p.glow ? 4.3 : 2.6); aa[n] = p.a * (.92 + .46 * Math.sin(p.tw)) * stillK; ca.set(p.glow ? [.43,1,1] : [.93,.92,.84], n * 3); });
     fillPts(built.sed, L.sed, (p, n, pa, sa, aa, ca) => { pa.set([p.x, -p.y, -p.Z], n * 3); sa[n] = p.s * 2.6; aa[n] = Math.min(1, p.life) * 0.8; ca.set(p.c < 0.5 ? [0.77, 0.67, 0.52] : [0.59, 0.5, 0.38], n * 3); });
     fillPts(built.food, L.food, (f, n, pa, sa, aa, ca) => {
       pa.set([f.x, -f.y, -f.Z], n * 3); sa[n] = f.s * (f.type === 'pellets' ? 3.2 : 2.8); aa[n] = 1;

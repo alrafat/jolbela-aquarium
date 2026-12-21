@@ -43,12 +43,11 @@ button{cursor:pointer}
 #species button[aria-pressed=true]{background:#79e8cb14;border-color:#84efd866}
 #species button[aria-pressed=true]::after{content:"";position:absolute;width:5px;height:5px;top:6px;right:6px;border-radius:50%;background:var(--accent)}
 #p-fish output{color:var(--accent);font-variant-numeric:tabular-nums}
-#nameTag{padding:7px 12px;border-radius:20px;max-width:188px;overflow:hidden;text-overflow:ellipsis}
-@media(min-width:761px){
+@media(min-width:761px) and (min-height:561px){
   #p-fish{left:calc(50% - 350px);transform:translateY(8px)}
   #p-fish.open{transform:none}
 }
-@media(max-width:760px){
+@media(max-width:760px),(max-height:560px){
   #bar{gap:0;bottom:calc(12px + var(--sb));padding:5px}
   #bar button{width:46px;padding:0}
   #bar [data-a=fish]{width:76px;padding:0 6px;gap:4px;flex:none}
@@ -87,7 +86,6 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radiu
 #hold{touch-action:none}
 input[type=text]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;padding:10px 12px;user-select:text;-webkit-user-select:text}
 .hint{font-size:12px;color:var(--muted);margin:6px 0 0}
-#nameTag{position:fixed;left:0;top:0;pointer-events:none;font:500 13px/1 system-ui,sans-serif;color:rgba(255,246,226,.95);text-shadow:0 1px 8px rgba(0,20,20,.7);opacity:0;transition:opacity .6s;white-space:nowrap;z-index:2}
 #corner{position:fixed;right:0;bottom:0;width:calc(84px + var(--sr));height:calc(84px + var(--sb));z-index:7;display:none}
 #corner.on{display:block}
 #corner i{position:absolute;right:calc(26px + var(--sr));bottom:calc(26px + var(--sb));width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.35);animation:dot 3.5s ease forwards}
@@ -111,10 +109,26 @@ body.still #header,body.still #header button,body.still #bar,body.still .panel{v
 #habits{border-bottom:1px solid var(--line);padding-bottom:13px;line-height:1.5}
 #roster{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:16px;background:#12323c;color:var(--ink);margin:10px 0}
 #name{margin:4px 0 14px}
-#nameTag:not([hidden]){pointer-events:auto;padding:12px 16px;max-width:min(280px,90vw);left:50%;top:auto;bottom:calc(100px + var(--sb));transform:translateX(-50%);font-size:14px;color:var(--accent);z-index:4}
-#nameTag::after{content:'  ·  Details  ›';color:var(--ink)}
 body:has(.panel.open) #nameTag{display:none}
-@media(min-width:761px){#p-profile{left:calc(50% - 350px);transform:none}}
+@media(min-width:761px) and (min-height:561px){#p-profile{left:calc(50% - 350px);transform:none}}
+#fishLabels{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2}
+#fishLabels span,#nameTag{position:absolute;top:0;left:0;white-space:nowrap}
+#fishLabels span{font-size:12px;font-weight:650;letter-spacing:.02em;color:#fff;text-shadow:0 1px 3px #001820,0 0 4px #001820,0 0 8px #001820;-webkit-text-stroke:2px #04202ca6;paint-order:stroke fill}
+#nameTag{border-radius:22px;color:var(--accent);font-size:13px;font-weight:600;pointer-events:auto;width:92px;height:38px;touch-action:manipulation}
+#nameTag::after{content:"  ›"}
+body.still #fishLabels{display:none}
+#fishIdentity{color:var(--accent);font-weight:650;font-size:17px;overflow-wrap:anywhere}
+#fishIdentity:not(:empty)+h2{margin-top:3px;font-size:14px}
+@media(max-height:560px) and (orientation:landscape){
+  #bar{bottom:calc(6px + var(--sb))}
+  #header{padding-top:calc(7px + var(--st))}
+  .panel{bottom:calc(68px + var(--sb));max-height:calc(100dvh - 80px - var(--st) - var(--sb))}
+  #species{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #p-fish{width:min(548px,calc(100vw - 128px - var(--sl) - var(--sr)))}
+  #p-profile{width:min(500px,calc(100vw - 128px - var(--sl) - var(--sr)))}
+  #p-profile .bio{margin:4px 0}
+  #portrait{width:25%}
+}
 </style>
 </head>
 <body>
@@ -127,7 +141,7 @@ body:has(.panel.open) #nameTag{display:none}
   <button data-a="still" aria-label="Stillness" title="Hide controls"><svg class="ic" viewBox="0 0 24 24"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button data-a="full" aria-label="Fullscreen" title="Fullscreen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 </header>
-<button id="nameTag" hidden></button>
+<div id="fishLabels"><button id="nameTag" hidden>Details</button></div>
 <div id="bar" role="toolbar" aria-label="Aquarium controls">
   <button data-a="fish" aria-label="Fish" title="Choose fish"><svg class="ic" viewBox="0 0 24 24"><path d="M6 12Q15 1 22 12Q15 23 6 12L2 16V8Z"/><path d="M16 7.4q-3.5 4.6 0 9.2"/><circle cx="18" cy="11.5" r=".7" fill="currentColor"/></svg><span>Fish</span></button>
   <button data-a="feed" aria-label="Feed" title="Feed"><svg class="ic" viewBox="0 0 24 24"><path d="M7 5l1.6 1.6L7 8.2 5.4 6.6zM12.5 9l1.6 1.6-1.6 1.6-1.6-1.6zM17 4l1.6 1.6L17 7.2l-1.6-1.6zM9.5 14l1.6 1.6-1.6 1.6-1.6-1.6z"/><path d="M3.5 20.5c2-1.2 3.5-1.2 5.5 0s3.5 1.2 5.5 0 3.5-1.2 5.5 0"/></svg><span>Feed</span></button>
@@ -150,7 +164,7 @@ body:has(.panel.open) #nameTag{display:none}
   <div class="actions"><button id="backFish">‹ My fish</button><button id="visibleFish"></button></div>
   <div class="bio">
     <canvas id="portrait" width="432" height="264"></canvas>
-    <div><h2 id="fishTitle"></h2><i id="latin"></i></div>
+    <div><div id="fishIdentity"></div><h2 id="fishTitle"></h2><i id="latin"></i></div>
   </div>
   <dl><dt>Native range</dt><dd id="origin"></dd><dt>Adult length</dt><dd id="adult"></dd><dt>Swims in</dt><dd id="zone"></dd></dl>
   <p id="habits"></p>
@@ -220,6 +234,7 @@ body:has(.panel.open) #nameTag{display:none}
 <script src="js/water.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/world.js"></script>
+<script src="js/reef.js"></script>
 <script src="js/habitat.js"></script>
 <script src="js/life.js"></script>
 <script src="js/render.js"></script>

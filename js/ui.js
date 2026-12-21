@@ -87,8 +87,8 @@
     g.scale(canvas.width / 144, canvas.height / 88);
     L.drawFish(g, {
       id: 1, spots: [], variant: 0, ...fish, S: L.SP[sp], sp,
-      x: sp === 'guppy' ? 92 : 84, y: 42, Z: 0, yaw: 0, pitch: 0, amp: 0, bend: 0, fin: 1,
-      ph: 0, gape: 0, len: sp === 'guppy' ? 75 : 94,
+      x: sp === 'betta' ? 94 : sp === 'guppy' ? 92 : sp === 'angel' ? 76 : 84, y: 42, Z: 0, yaw: 0, pitch: 0, amp: 0, bend: 0, fin: 1,
+      ph: 0, gape: 0, len: ({angel: 52, betta: 68, discus: 82, guppy: 75})[sp] || 94,
     }, 0);
     g.restore();
   }
@@ -98,7 +98,9 @@
     const list = members();
     selected = list.includes(f) ? f : list[0];
     const [latin, origin, size, zone, habits] = L.facts[sp];
+    $('fishIdentity').textContent = selected ? L.label(selected) : '';
     $('fishTitle').textContent = L.names[sp];
+    $('fishTitle').hidden = !!selected && !selected.record.name;
     $('latin').textContent = latin;
     $('origin').textContent = origin;
     $('adult').textContent = size;
@@ -136,7 +138,8 @@
     $('roster').onchange = e => profile(school, members().find(f => f.id === +e.target.value));
     $('name').oninput = e => {
       selected.record.name = e.target.value.trim();
-      $('roster').selectedOptions[0].textContent = L.label(selected);
+      $('fishTitle').hidden = !selected.record.name;
+      $('fishIdentity').textContent = $('roster').selectedOptions[0].textContent = L.label(selected);
       $('removeFish').textContent = 'Remove';
       L.saveStock();
     };
@@ -169,8 +172,10 @@
       const pt = L.toScreen(selected);
       L.touchFish(selected, pt.x, pt.y);
     };
-    $('nameTag').onclick = () => {
-      const f = L.touched || L.companion;
+    const details = $('nameTag');
+    details.onpointerdown = e => details.setPointerCapture(e.pointerId);
+    details.onclick = () => {
+      const f = L.touched;
       if (f) profile(f.sp, f);
     };
     $('allFish').onclick = () => {
@@ -211,6 +216,7 @@
   function showPanel(id) {
     if (id && panel !== id) $(id).scrollTop = 0;
     panel = id;
+    $('nameTag').style.display = panel ? 'none' : '';
     for (const p of document.querySelectorAll('.panel')) p.classList.toggle('open', p.id === id);
     for (const b of document.querySelectorAll('#bar [data-a]')) {
       const a = b.dataset.a, pid = { fish: 'p-fish', sound: 'p-sound', water: 'p-water', mood: 'p-mood', set: 'p-set' }[a];

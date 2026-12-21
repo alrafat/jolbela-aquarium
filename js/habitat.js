@@ -5,14 +5,14 @@
   const segments = 16;
 
   H.build = () => {
-    const { D, W, u, portrait } = J.view;
+    const { D, W, u, mobile } = J.view;
     const rand = J.seeded(183);
-    const Z = 0.45 * D, x = J.ux(W * (portrait ? 0.52 : 0.59), Z);
+    const Z = 0.45 * D, x = J.ux(W * (mobile ? 0.52 : 0.59), Z);
     H.outlet = { kind: 'outlet', Z: D * 0.59, x: J.ux(46 * u, D * 0.59), y: 0, burst: 0, next: 0 };
     H.stone = { kind: 'stone', x, Z, y: J.floorY(x, Z) - 5 * u, burst: 0, next: 0 };
     H.worms = [];
     for (const [fx, depth] of [[0.38, 0.36], [0.51, 0.23], [0.64, 0.29]]) {
-      for (let i = 0; i < (portrait ? 3 : 5); i++) {
+      for (let i = 0; i < (mobile ? 3 : 5); i++) {
         const Z = (depth + rand() * 0.046) * D;
         const x = J.ux(W * fx + (rand() - 0.5) * 32 * u, Z);
         H.worms.push({ kind: 'worm', x, Z, y: J.floorY(x, Z), phase: rand() * 6.28,
@@ -20,12 +20,13 @@
           joints: Array.from({ length: segments }, () => ({})) });
       }
     }
-    H.fleas = Array.from({length: portrait ? 9 : 16}, () => {
+    H.fleas = Array.from({length: mobile ? 9 : 16}, () => {
       const Z = D * (0.11 + rand() * 0.42), x = J.ux(W * (0.08 + rand() * 0.84), Z);
       return { kind: 'flea', x, Z, y: J.lerp(J.surfY(), J.floorY(x, Z), 0.3 + rand() * 0.58),
         vx: 0, vy: 0, next: rand(), phase: rand() * 6.28 };
     });
-    H.objects = [H.outlet, H.stone, ...H.worms, ...H.fleas];
+    J.reef.build();
+    H.objects = [...J.reef.beds, H.outlet, H.stone, ...H.worms, ...H.fleas];
     H.update(0, J.time);
   };
 
@@ -59,6 +60,7 @@
   };
 
   H.update = (dt, t) => {
+    J.reef.update(dt,t);
     const { W, u } = J.view, stone = H.stone;
     // The return nozzle floats just below the waterline as the tank drains.
     const outlet = H.outlet;
@@ -141,6 +143,7 @@
   };
 
   H.build3D = (T, scene) => {
+    const updateReef = J.reef.build3D(T, scene);
     const {u} = J.view, a = H.stone;
     const nozzle = new T.Group();
     nozzle.scale.setScalar(u);
@@ -187,6 +190,7 @@
       mesh.setColorAt(index, color.setRGB(...tint));
     }
     return () => {
+      updateReef();
       nozzle.position.set(H.outlet.x, -H.outlet.y, -H.outlet.Z);
       let n = 0;
       for (const w of H.worms) {

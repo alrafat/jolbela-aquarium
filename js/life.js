@@ -75,16 +75,57 @@
       cur: [0.4, 0.65], sens: [0.4, 0.7],
     },
   });
+  // Shape profiles run from the caudal peduncle to the mouth.
+  Object.assign(SP, {
+    betta: {
+      len: 37, thick: 0.105, spd: [16, 30], max: 102, depth: [0.13, 0.48], school: 0, soc: 0,
+      top: [.055,.079,.11,.14,.16,.17,.162,.14,.124,.09,.03],
+      bot: [.05,.075,.104,.13,.16,.18,.19,.18,.145,.095,.03],
+      dorsal: [.56,.06,.24], anal: [.71,.04,.29], tail: .68, spread: .58, fork: 0, eye: .058,
+      cols: { d: [26,20,100], f: [25,126,241], b: [213,38,112], fin: [218,30,122], iris: [100,252,235] },
+      cur: [.62,.91], sens: [.29,.46],
+    },
+    angel: {
+      len: 43, thick: .09, spd: [17,32], max: 112, depth: [.25,.59], school: .15, soc: .25,
+      top: [.05,.09,.18,.29,.36,.39,.36,.29,.19,.11,.04],
+      bot: [.05,.09,.18,.27,.34,.37,.33,.27,.19,.1,.03],
+      dorsal: [.55,.1,.4], anal: [.55,.09,.36], tail: .31, spread: .22, fork: .04, eye: .064,
+      cols: { d: [236,106,12], f: [255,234,181], b: [234,243,255], fin: [251,186,85], iris: [255,133,18] },
+      cur: [.47,.68], sens: [.35,.62],
+    },
+    discus: {
+      len: 42, thick: .115, spd: [15,28], max: 92, depth: [.29,.66], school: .39, soc: .48,
+      top: [.065,.186,.294,.357,.392,.406,.39,.342,.264,.151,.05],
+      bot: [.065,.185,.287,.36,.389,.391,.365,.321,.26,.16,.046],
+      dorsal: [.76,.05,.086], anal: [.69,.05,.085], tail: .20, spread: .143, fork: 0, eye: .067,
+      cols: { d: [20,61,153], f: [14,213,220], b: [38,108,173], fin: [255,93,57], iris: [252,80,31] },
+      cur: [.36,.58], sens: [.51,.68],
+    },
+    loach: {
+      len: 34, thick: .125, spd: [26,43], max: 146, depth: [.62,.86], school: .64, soc: .72,
+      top: [.06,.073,.102,.145,.18,.2,.215,.19,.145,.075,.014],
+      bot: [.048,.065,.076,.09,.105,.11,.116,.113,.099,.08,.04],
+      dorsal: [.59,.37,.14], anal: [.37,.21,.073], tail: .27, fork: .12, eye: .052,
+      cols: { d: [239,87,20], f: [255,158,12], b: [255,218,95], fin: [255,65,24], iris: [251,182,42] },
+      cur: [.48,.73], sens: [.33,.72],
+    },
+  });
+
   L.SP = SP;
-  L.ORDER = ['neon', 'ember', 'rummy', 'harlequin', 'guppy', 'rainbow', 'gourami', 'cory'];
+  L.ORDER = ['betta', 'angel', 'discus', 'loach', 'neon', 'ember', 'rummy', 'harlequin', 'guppy', 'rainbow', 'gourami', 'cory'];
 
   L.names = {
+    betta: 'Halfmoon betta', angel: 'Koi angelfish', discus: 'Turquoise discus', loach: 'Clown loach',
     neon: 'Neon tetra', ember: 'Ember tetra', rummy: 'Rummy-nose tetra',
     harlequin: 'Harlequin rasbora', guppy: 'Fancy guppy', rainbow: 'Boesemani rainbowfish',
     gourami: 'Honey gourami', cory: 'Corydoras',
   };
   L.limit = 90;
   L.facts = {
+    betta: ['Betta splendens', 'Mainland Southeast Asia', '6–7 cm', 'Upper water', 'The halfmoon is a domestic variety with a broad fan tail. Bettas can breathe air and are territorial.'],
+    angel: ['Pterophyllum scalare', 'Amazon basin', '12–15 cm', 'Midwater', 'A koi-patterned variety of freshwater angelfish. The long pelvic fins sense nearby surfaces.'],
+    discus: ['Symphysodon spp.', 'Amazon basin', '15–20 cm', 'Midwater', 'The turquoise variety has intricate wavy markings. Young discus feed on mucus produced by their parents.'],
+    loach: ['Chromobotia macracanthus', 'Sumatra and Borneo', '20–30 cm', 'Lower water', 'A sociable forager that uses barbels to find food among stones. Clown loaches sometimes rest on their sides.'],
     neon: ['Paracheirodon innesi', 'Amazon basin', '3–4 cm', 'Midwater', 'Follows the school. Its blue stripe reflects light from microscopic plates.'],
     ember: ['Hyphessobrycon amandae', 'Araguaia basin, Brazil', '2 cm', 'Midwater', 'Shelters in fine leaves and picks tiny prey from the water.'],
     rummy: ['Petitella bleheri', 'Amazon and Orinoco basins', '4–5 cm', 'Midwater', 'An active swimmer that turns in close formation with its school.'],
@@ -109,7 +150,7 @@
 
   L.touchFish = (f, x, y) => {
     L.touched = f;
-    f.visit = 4;
+    f.visit = 7;
     f.visitSide = Math.cos(f.yaw) >= 0 ? -1 : 1;
     f.touchX = x; f.touchY = y;
     f.pend = f.flee = f.rest = 0;
@@ -147,13 +188,13 @@
     const V = J.view;
     const area = J.clamp((V.W * V.H) / (390 * 844), 0.6, 1.6);
     const pop = { calm: 0.65, lively: 1, busy: 1.4 }[J.settings.population] || 1;
-    const k = area * pop * (V.portrait ? 0.56 : 0.65);
-    return { neon: Math.round(10 * k), ember: Math.round(9 * k), rummy: Math.round(8 * k), harlequin: Math.round(6 * k), guppy: Math.round(5 * k), rainbow: Math.max(2, Math.round(3 * k)), gourami: 1, cory: Math.round(6 * Math.min(k, 1.4)) };
+    const k = area * pop * (V.mobile ? 0.44 : 0.57);
+    return { betta: 1, angel: 1, discus: 1, loach: V.mobile ? 2 : 3, neon: Math.round(10 * k), ember: Math.round(9 * k), rummy: Math.round(8 * k), harlequin: Math.round(6 * k), guppy: Math.round(5 * k), rainbow: Math.max(2, Math.round(3 * k)), gourami: 1, cory: Math.round(6 * Math.min(k, 1.4)) };
   }
 
   function createFish(record) {
     const { sp, number } = record, S = SP[sp], V = J.view, u = V.u, D = V.D;
-    const Z = D * (sp === 'gourami' ? 0.12 : J.rand(0.12, 0.88 - 0.56 * J.settings.proximity));
+    const Z = D * (sp === 'gourami' || S.spread ? J.rand(0.11, 0.24) : J.rand(0.12, 0.88 - 0.56 * J.settings.proximity));
     const baseLen = S.len * u * V.fishK * J.rand(0.9, 1.1);
     const len = baseLen * J.settings.fishSize;
     const { x, y, yf } = spawn(S, Z, len);
@@ -214,14 +255,34 @@
     L.saveStock();
   };
 
-  L.populate = () => {
+  // Keep the same fish, names, tail phases and projected positions on resize.
+  function reframe(old) {
+    const V = J.view, scale = V.u * V.fishK / (old.u * old.fishK);
+    for (const f of L.stock) {
+      f.x *= V.W / old.W; f.y *= V.H / old.H; f.Z *= V.D / old.D;
+      f.baseLen *= scale; f.len *= scale; f.spd *= V.u / old.u;
+      f.wt = 0;
+      if (f === L.touched) {
+        f.touchX *= V.W / old.W; f.touchY *= V.H / old.H;
+      }
+    }
+  }
+
+  L.populate = previous => {
     const V = J.view, D = V.D, u = V.u;
-    L.fish.length = 0; L.shrimp.length = 0; L.snails.length = 0; L.parts.length = 0; L.flies.length = 0;
+    L.fish = []; L.shrimp.length = 0; L.snails.length = 0; L.parts.length = 0; L.flies.length = 0;
     const roster = J.settings.roster;
-    if (roster) {
+    if (L.stock && previous) {
+      reframe(previous);
+      L.fish = L.stock;
+    } else if (roster) {
       for (const record of roster) L.fish.push(createFish(record));
     } else {
       const counts = presetCounts();
+      // Upgrade the old all-species default, leaving custom tanks unchanged.
+      const enabled = J.settings.species;
+      if (Array.isArray(enabled) && L.ORDER.slice(4).every(sp => enabled.includes(sp)) && enabled.length === 8)
+        J.settings.species = L.ORDER.slice();
       for (const sp of L.ORDER) {
         for (let i = 1; i <= counts[sp]; i++) {
           const name = sp === 'gourami' ? J.settings.name : '';
@@ -313,8 +374,10 @@
       const ax = fx / fl, ay = fy / fl, dx = sx - s.x, dy = sy - s.y;
       const along = dx * ax + dy * ay, across = -dx * ay + dy * ax;
       const rx = Math.max(len * (along < 0 ? 0.5 + f.S.tail : 0.52) * fl, len * 0.12) + 10;
-      const ry = len * (along < -len * 0.45 && f.sp === 'guppy' ? 0.46 : f.S.top[6]) + 10;
-      if ((along * along) / (rx * rx) + (across * across) / (ry * ry) < 1 && f.Z < bz) { bz = f.Z; best = f; }
+      const ry = len * (along < -len * 0.45 ? (f.S.spread || (f.sp === 'guppy' ? 0.46 : 0.16)) : f.S.top[6]) + 10;
+      const body = (along / rx) ** 2 + (across / ry) ** 2 < 1;
+      const sails = f.sp === 'angel' && Math.abs(along + len*.21*fl) < len*.2 && Math.abs(across) < len*.71;
+      if ((body || sails) && f.Z < bz) { bz = f.Z; best = f; }
     }
     return best;
   };
@@ -511,7 +574,7 @@
       if (f.flee > 0) L.touched = null;
       else {
         if (fg.down && fg.speed < 420) {
-          f.touchX = fg.sx; f.touchY = fg.sy; f.visit = 4;
+          f.touchX = fg.sx; f.touchY = fg.sy; f.visit = 7;
         }
         tz = D * 0.07;
         const offset = f.touchX < V.W * 0.2 ? 1 : f.touchX > V.W * 0.8 ? -1 : f.visitSide;
@@ -610,8 +673,9 @@
     const xl2 = J.ux(pad, f.Z), xr2 = J.ux(V.W - pad, f.Z);
     if (f.x < xl2) { f.x = xl2; f.vx = Math.abs(f.vx) * 0.3; }
     if (f.x > xr2) { f.x = xr2; f.vx = -Math.abs(f.vx) * 0.3; }
-    const fy2 = J.floorY(f.x, f.Z) - Math.max(4 * u, f.len * S.bot[6]);
-    const ty2 = Math.min(fy2, surf + Math.max(10 * u, f.len * (S.top[6] + 0.08)));
+    const clearance = Math.max(S.spread || 0, S.top[5] + S.dorsal[2] * 0.8);
+    const fy2 = J.floorY(f.x, f.Z) - Math.max(4 * u, f.len * (S.spread ? clearance : S.bot[6]));
+    const ty2 = Math.min(fy2, surf + Math.max(10 * u, f.len * clearance));
     if (f.y > fy2) { f.y = fy2; if (f.vy > 0) f.vy *= -0.2; }
     if (f.y < ty2) { f.y = ty2; if (f.vy < 0) f.vy *= -0.2; }
 
@@ -873,14 +937,25 @@
     {
       const flap = f.amp * 2.4 * Math.sin(f.ph - 3.9), cf = Math.cos(flap), sf = Math.sin(flap);
       const bx = (-fx * cf + sx_ * sf) * S.tail * s, by = (-fy * cf + sy_ * sf) * S.tail * s;
-      const spread = S.tail * (guppy ? 0.82 : 0.55) * s, tX = X[0], tY = Y[0];
+      const spread = (S.spread || S.tail * (guppy ? 0.82 : 0.55)) * s, tX = X[0], tY = Y[0];
       g.fillStyle = finC;
       g.beginPath();
-      g.moveTo(tX + ux * s * 0.03, tY + uy * s * 0.03);
-      g.quadraticCurveTo(tX + bx * 0.6 + ux * spread * 0.5, tY + by * 0.6 + uy * spread * 0.5, tX + bx + ux * spread, tY + by + uy * spread);
-      g.lineTo(tX + bx * (1 - S.fork * 4) , tY + by * (1 - S.fork * 4));
-      g.lineTo(tX + bx - ux * spread, tY + by - uy * spread);
-      g.quadraticCurveTo(tX + bx * 0.6 - ux * spread * 0.5, tY + by * 0.6 - uy * spread * 0.5, tX - ux * s * 0.03, tY - uy * s * 0.03);
+      if (f.sp === 'betta') {
+        const silk = g.createLinearGradient(tX,tY,tX+bx,tY+by);
+        silk.addColorStop(0,'#218afa'); silk.addColorStop(.8,'#ef2780'); silk.addColorStop(1,'#ffbadf');
+        g.fillStyle = silk;
+        g.moveTo(tX,tY);
+        for (let i = -23; i <= 23; i++) {
+          const a = i * 1.47 / 23, r = 1 + .048*Math.cos(i * 2 + t);
+          g.lineTo(tX + bx*Math.cos(a)*r + ux*spread*Math.sin(a), tY + by*Math.cos(a)*r + uy*spread*Math.sin(a));
+        }
+      } else {
+        g.moveTo(tX + ux * s * 0.03, tY + uy * s * 0.03);
+        g.quadraticCurveTo(tX + bx * 0.6 + ux * spread * 0.5, tY + by * 0.6 + uy * spread * 0.5, tX + bx + ux * spread, tY + by + uy * spread);
+        g.lineTo(tX + bx * (1 - S.fork * 4) , tY + by * (1 - S.fork * 4));
+        g.lineTo(tX + bx - ux * spread, tY + by - uy * spread);
+        g.quadraticCurveTo(tX + bx * 0.6 - ux * spread * 0.5, tY + by * 0.6 - uy * spread * 0.5, tX - ux * s * 0.03, tY - uy * s * 0.03);
+      }
       g.closePath(); g.fill();
       g.strokeStyle = fogca(fan, hz, 0.56); g.lineWidth = 0.65; g.stroke();
       g.save(); g.clip();
@@ -898,7 +973,8 @@
     const fin = (i0, i1, height, sign, sway) => {
       const a = at(i0, sign), b = at(i1, sign), m = (i0 + i1) / 2 | 0;
       const h = height * s * (0.85 + 0.15 * Math.sin(f.fin + sway));
-      const tipx = (a[0] * 0.3 + b[0] * 0.7) + NX[m] * h * sign, tipy = (a[1] * 0.3 + b[1] * 0.7) + NY[m] * h * sign;
+      const sweep = f.sp === 'angel' ? .23*s : f.sp === 'betta' ? .32*s : 0;
+      const tipx = -fx*sweep + (a[0] * 0.3 + b[0] * 0.7) + NX[m] * h * sign, tipy = -fy*sweep + (a[1] * 0.3 + b[1] * 0.7) + NY[m] * h * sign;
       g.beginPath(); g.moveTo(a[0], a[1]); g.quadraticCurveTo(tipx * 0.6 + a[0] * 0.4, tipy * 0.6 + a[1] * 0.4, tipx, tipy); g.lineTo(b[0], b[1]); g.closePath(); g.fill();
     };
     g.fillStyle = finC;
@@ -936,7 +1012,29 @@
       g.stroke();
     };
     g.lineCap = 'round'; g.lineJoin = 'round';
-    if (f.sp === 'neon') {
+    if (f.sp === 'loach') {
+      g.strokeStyle = '#191931'; g.lineWidth = s*.16;
+      for (const i of [2,5,8]) {
+        g.beginPath(); g.moveTo(...at(i,1.6)); g.lineTo(...at(i+1,-1.5)); g.stroke();
+      }
+    } else if (f.sp === 'angel') {
+      line(3,9,.72,.27,'#ff771a');
+      g.fillStyle = '#15223a';
+      for (const [i,v,r] of [[2,.45,.09],[3,-.43,.11],[5,.55,.09],[6,.16,.044],[8,-.3,.044]]) {
+        const pt = at(i,v);
+        g.beginPath(); g.arc(...pt,s*r,0,6.283); g.fill();
+      }
+    } else if (f.sp === 'discus') {
+      g.strokeStyle = '#d73155'; g.lineWidth = s*.026;
+      for (let j = -5; j <= 5; j++) {
+        g.beginPath();
+        for (let i = 0; i < 10; i++) g.lineTo(...at(i,j*.16 + .092*Math.sin(j+i*2.4)));
+        g.stroke();
+      }
+    } else if (f.sp === 'betta') {
+      line(1,8,.14,.10,'#26dacd');
+      line(0,7,-.64,.12,'#fa2586');
+    } else if (f.sp === 'neon') {
       line(0, 5, -0.55, 0.17, fogca([214, 36, 48], hz, 0.95));
       const glint = 0.75 + 0.25 * Math.sin(t * 1.7 + f.id + f.yaw * 2);
       line(2, 9, 0.22, 0.11, fogca([40, 150, 255], hz, 0.45 * glint));
@@ -989,8 +1087,17 @@
       g.quadraticCurveTo(q[0] - fx * s * 0.35 + uy * s * 0.0, q[1] - fy * s * 0.35 - uy * s * 0.15, q[0] - fx * s * (0.7 + w) - ux * s * 0.1, q[1] - fy * s * (0.7 + w) - uy * s * (0.08 + w));
       g.stroke();
     }
+    if (f.sp === 'angel' || f.sp === 'betta') {
+      g.strokeStyle = fogca(C.fin,hz,.96); g.lineWidth = s*.019;
+      for (const offset of [-.04,.04]) {
+        const q = at(7,-.9), l = f.sp === 'angel' ? .55 : .3;
+        g.beginPath(); g.moveTo(...q);
+        g.quadraticCurveTo(q[0],q[1]+s*l*.75,q[0]-fx*s*(.35+offset),q[1]+s*(l+offset));
+        g.stroke();
+      }
+    }
     // cory barbels
-    if (f.sp === 'cory') {
+    if (f.sp === 'cory' || f.sp === 'loach') {
       const q = at(10, -0.6);
       g.strokeStyle = fogca([200, 190, 170], hz, 0.7); g.lineWidth = 0.6;
       g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(q[0] + fx * s * 0.05 - ux * s * 0.07, q[1] + fy * s * 0.05 - uy * s * 0.07);

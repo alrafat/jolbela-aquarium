@@ -33,7 +33,7 @@
 
   Wd.build = () => {
     const V = J.view, W = V.W, H = V.H, D = V.D, u = V.u, rs = J.rs;
-    const R = J.seeded(4242 + (V.portrait ? 7 : 0));
+    const R = J.seeded(4242 + (V.mobile ? 7 : 0));
     const big = Math.sqrt(W * H);
     Wd.sprites = []; Wd.obstacles = []; Wd.perches = []; Wd.vallis = []; Wd.clumps = []; Wd.tufts = []; Wd.floaters = []; Wd.segs = []; Wd.rocks = [];
 
@@ -63,13 +63,21 @@
         grow(px, py, pz, a + 0.55, len * 0.34, r * 0.36, depth - 1);
       }
     }
-    const bx = W * (V.portrait ? 0.26 : 0.19), bz = D * 0.47, by = J.floorY(bx, bz) - 8 * u;
+    const bx = W * (V.mobile ? 0.26 : 0.19), bz = D * 0.47, by = J.floorY(bx, bz) - 8 * u;
     const trunkLen = Math.min(H * 0.5, (V.floor - V.surf0) * 0.62);
-    const tr = (V.portrait ? 21 : 25) * u;
+    const tr = (V.mobile ? 17 : 25) * u;
     grow(bx, by, bz, -1.0, trunkLen, tr, 2);
     grow(bx, by, bz, -2.2, trunkLen * 0.55, tr * 0.7, 1);
-    grow(bx + 4, by + 3, bz - D * 0.04, Math.PI - 0.1, W * (V.portrait ? 0.3 : 0.22), tr * 0.75, 1);
+    grow(bx + 4, by + 3, bz - D * 0.04, Math.PI - 0.1, W * (V.mobile ? 0.3 : 0.22), tr * 0.75, 1);
     grow(bx, by + 2, bz + D * 0.03, -0.1, W * 0.18, tr * 0.6, 0);
+    // Use the same driftwood silhouette in both phone orientations.
+    if (V.mobile) {
+      const ratio = (W / H) * 0.52;
+      for (const s of segs) {
+        s.x0 = bx + (s.x0 - bx) * ratio;
+        s.x1 = bx + (s.x1 - bx) * ratio;
+      }
+    }
     Wd.woodBase = { x: bx, y: by, Z: bz };
 
     // collision + perches + the moss spots where shrimp hide
@@ -84,7 +92,7 @@
     }
 
     // ---------- stones ----------
-    const rockDefs = V.portrait
+    const rockDefs = V.mobile
       ? [[0.74, 0.58, 0.075, 1], [0.86, 0.4, 0.05, 1], [0.6, 0.3, 0.033, 0], [0.16, 0.28, 0.048, 1], [0.44, 0.18, 0.026, 0], [0.1, 0.62, 0.06, 1], [0.9, 0.72, 0.045, 0]]
       : [[0.79, 0.56, 0.125, 1], [0.88, 0.4, 0.09, 1], [0.68, 0.3, 0.052, 0], [0.17, 0.3, 0.08, 1], [0.32, 0.2, 0.038, 0], [0.08, 0.64, 0.13, 1], [0.96, 0.61, 0.12, 0]];
     for (const [fx, fz, fr, mossy] of rockDefs) {
@@ -99,7 +107,7 @@
     // ---------- plants ----------
     const q = J.qualityMul() * ({ sparse: 0.7, natural: 1, lush: 1.4 }[J.settings.plants] || 1);
     // vallisneria along the back, thicker in the corners to keep the middle open
-    const nV = Math.round((V.portrait ? 46 : 64) * q);
+    const nV = Math.round((V.mobile ? 46 : 64) * q);
     for (let i = 0; i < nV; i++) {
       const Z = D * (0.78 + R() * 0.2);
       const xl = J.ux(0, Z), xr = J.ux(W, Z);
@@ -132,7 +140,7 @@
     // Stagger rosettes down each bank, leaving a sandy opening in the middle.
     const banks = J.seeded(729);
     for (const side of [0, 1]) {
-      for (let i = 0; i < Math.round((V.portrait ? 11 : 21) * q); i++) {
+      for (let i = 0; i < Math.round((V.mobile ? 11 : 21) * q); i++) {
         const depth = banks(), Z = D * (0.08 + depth * 0.68);
         const extent = (0.14 + depth * 0.26) * banks();
         const x = J.ux((side ? 1 - extent : extent) * W, Z);
@@ -145,7 +153,7 @@
     }
 
     // dwarf hairgrass in the foreground
-    const nT = Math.round((V.portrait ? 16 : 22) * q);
+    const nT = Math.round((V.mobile ? 16 : 22) * q);
     for (let i = 0; i < nT; i++) {
       const Z = D * (0.03 + R() * 0.28), x = J.ux(W * (0.03 + R() * 0.94), Z), y = J.floorY(x, Z);
       const blades = [];
@@ -157,7 +165,7 @@
 
     // stem plants (3D view): red ludwigia, pink rotala and green bacopa clusters for colour
     Wd.stems = [];
-    const stemDefs = V.portrait ? [[0.07, 0.7, 'red'], [0.93, 0.66, 'pink'], [0.6, 0.74, 'green'], [0.2, 0.62, 'pink']] : [[0.05, 0.72, 'red'], [0.27, 0.8, 'green'], [0.9, 0.7, 'pink'], [0.66, 0.78, 'red'], [0.84, 0.86, 'pink']];
+    const stemDefs = V.mobile ? [[0.07, 0.7, 'red'], [0.93, 0.66, 'pink'], [0.6, 0.74, 'green'], [0.2, 0.62, 'pink']] : [[0.05, 0.72, 'red'], [0.27, 0.8, 'green'], [0.9, 0.7, 'pink'], [0.66, 0.78, 'red'], [0.84, 0.86, 'pink']];
     for (const [fx, fz, type] of stemDefs) {
       const Z0 = fz * V.D, x0 = J.ux(W * fx, Z0), stems = [];
       const n = Math.round(8 * q);
@@ -184,7 +192,7 @@
     }
 
     // floating frogbit leaves with dangling roots
-    const nF = V.portrait ? 7 : 9;
+    const nF = V.mobile ? 7 : 9;
     for (let i = 0; i < nF; i++) {
       const Z = D * (0.15 + R() * 0.75);
       const fx = i < nF * 0.6 ? R() * 0.55 : 0.55 + R() * 0.42;
@@ -400,7 +408,7 @@
     gq.setTransform(fpC.width / W, 0, 0, fpC.height / H, 0, 0);
     { const g = gq;
     for (let layer = 0; layer < 2; layer++) {
-      for (let i = 0; i < (V.portrait ? 26 : 40); i++) {
+      for (let i = 0; i < (V.mobile ? 26 : 40); i++) {
         const sx = R() * W, base = backFloor(sx) + 4, h = H * (0.1 + R() * (layer ? 0.22 : 0.32));
         const c = layer ? [52, 98, 66] : [44, 86, 70];
         g.strokeStyle = J.rgba(J.mix3(c, [34, 92, 92], 0.35 + R() * 0.2), 0.55); g.lineWidth = (2 + R() * 2) * u;

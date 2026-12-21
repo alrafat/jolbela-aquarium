@@ -119,6 +119,7 @@
   // ---------- what a touch does ----------
   I.tap = (x, y) => {
     const L = J.life, Wd = J.world, V = J.view, u = V.u;
+    J.reef.brush(x, y, 0);
     const habitat = J.habitat.touch(x, y, true);
     const b = L.bubbleAt(x, y);
     if (b && !habitat) { L.popBubble(b); return 'bubble'; }
@@ -173,6 +174,7 @@
     J.flow.add(x1, y1, vx * cap * 0.55, vy * cap * 0.55, (45 + 55 * k) * u);
     const plant = J.world.brush(x1, y1, x1 - x0, y1 - y0, false);
     if (plant && Math.random() < dt * 9) J.life.bubblesAtScreen(x1, y1, 1, plant.Z - 3);
+    J.reef.brush(x1, y1, x1 - x0);
     J.habitat.touch(x1, y1, false);
     J.drag = Math.max(J.drag, speed);
     if (speed > 650 && Math.random() < k * 0.6) J.life.bubblesAtScreen(x1, y1, 1 + ((k * 3) | 0));
