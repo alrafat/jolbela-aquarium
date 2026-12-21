@@ -29,12 +29,13 @@
     J.life.populate();
     glass = J.makeCanvas(Math.ceil(W / 3), Math.ceil(H / 3)); glassG = glass.getContext('2d'); glassVer++;
     glow = J.makeCanvas(Math.ceil(W / 2), Math.ceil(H / 2)); glowG = glow.getContext('2d');
-    J.render.resize(Math.round(W * J.rs), Math.round(H * J.rs));
+    if (J.three3d) J.s3d.build(); else J.render.resize(Math.round(W * J.rs), Math.round(H * J.rs));
     wc.drainX = W * 0.86; wc.fillX = W * 0.13;
     J.zoom.z = 1; J.zoom.x = W / 2; J.zoom.y = H / 2;
     J.sizeKey = W + 'x' + H;
   }
   J.rebuild = rebuild;
+  J.glassCanvas = () => glass;
 
   // ---------- glass film (condensation + a faint algae bloom you can wipe) ----------
   J.glassFog = () => {
@@ -219,6 +220,20 @@
     drawWaterTools(g, t);
   }
 
+  // the companion's name, shown for a moment near it (3D view)
+  let tag = null;
+  function nameTag() {
+    const c = J.life.companion;
+    if (!tag) tag = document.getElementById('nameTag');
+    if (!tag) return;
+    const show = c && c.nameT > 0 && J.settings.name;
+    if (!show) { if (tag.style.opacity !== '0') tag.style.opacity = '0'; return; }
+    const z = J.zoom, sx = J.sx(c.x, c.Z), sy = J.sy(c.y, c.Z) - c.len * J.pz(c.Z) * 0.6 - 10;
+    if (tag.textContent !== J.settings.name) tag.textContent = J.settings.name;
+    tag.style.transform = 'translate(' + (z.x + (sx - z.x) * z.z).toFixed(1) + 'px,' + (z.y + (sy - z.y) * z.z).toFixed(1) + 'px) translate(-50%,-100%)';
+    tag.style.opacity = String(Math.min(1, c.nameT) * 0.9);
+  }
+
   // ---------- loop ----------
   let last = 0, running = false, ema = 16, evalT = 0, autoT = 0, saveT = 0;
   function frame(now) {
@@ -239,20 +254,28 @@
     J.world.update(dt, t);
     J.life.update(dt, t);
     const p1 = performance.now();
-    drawScene(t);
-    const p2 = performance.now();
-    let glowOn = false;
-    if (J.env.fire > 0.02) {
-      glowG.setTransform(glow.width / J.view.W, 0, 0, glow.height / J.view.H, 0, 0);
-      glowG.clearRect(0, 0, J.view.W, J.view.H);
-      glowOn = J.life.drawGlow(glowG, J.view.W, J.view.H, t);
-    }
-    fx.glassA += (fx.glassTarget - fx.glassA) * Math.min(1, dt * (fx.glassTarget > fx.glassA ? 1.6 : 0.05));
-    J.render.draw({
+    const o = {
       scene, cw: Math.round(J.view.W * J.rs), ch: Math.round(J.view.H * J.rs), t, zoom: J.zoom.z, zx: J.zoom.x, zy: J.zoom.y,
-      glass, glassVer, glassA: fx.glassA, glow, glowOn, flash: fx.flash, breath: fx.breath, still: fx.still * (1 + wc.fresh * 0.06),
+      glass, glassVer, glassA: 0, glow, glowOn: false, flash: fx.flash, breath: fx.breath, still: fx.still * (1 + wc.fresh * 0.06) * (J.three3d ? 1 : J.settings.brightness || 1),
       caus: J.mode.still ? 0.9 : 1, rayK: J.mode.still ? 0.8 : 1, specK: J.mode.still ? 1.3 : 1, clarity: J.settings.clarity,
-    });
+    };
+    fx.glassA += (fx.glassTarget - fx.glassA) * Math.min(1, dt * (fx.glassTarget > fx.glassA ? 1.6 : 0.05));
+    o.glassA = fx.glassA;
+    let p2;
+    if (J.three3d) {
+      p2 = performance.now();
+      J.s3d.render(o);
+      nameTag();
+    } else {
+      drawScene(t);
+      p2 = performance.now();
+      if (J.env.fire > 0.02) {
+        glowG.setTransform(glow.width / J.view.W, 0, 0, glow.height / J.view.H, 0, 0);
+        glowG.clearRect(0, 0, J.view.W, J.view.H);
+        o.glowOn = J.life.drawGlow(glowG, J.view.W, J.view.H, t);
+      }
+      J.render.draw(o);
+    }
     const p3 = performance.now();
     const pr = (J.prof = J.prof || { upd: 0, draw: 0, gpu: 0 });
     pr.upd += (p1 - p0 - pr.upd) * 0.1; pr.draw += (p2 - p1 - pr.draw) * 0.1; pr.gpu += (p3 - p2 - pr.gpu) * 0.1;
@@ -263,7 +286,11 @@
     ema += (rawMs - ema) * 0.05; evalT += dt;
     if (evalT > 4) {
       evalT = 0;
-      if (ema > 27 && adaptions < 3 && J.rs > 0.6) { adapt *= 0.8; adaptions++; rebuild(); }
+      if (ema > 27 && adaptions < 3 && J.rs > 0.6) {
+        adapt *= 0.8; adaptions++;
+        if (J.three3d && J.s3d.setScale) { const dpr = window.devicePixelRatio || 1; J.rs = Math.max(0.5, Math.min(dpr, QCAP[J.settings.quality] || 1.5) * adapt); J.s3d.setScale(J.rs); }
+        else rebuild();
+      }
     }
     autoT -= dt;
     if (autoT <= 0) { autoT = 30; if (J.settings.autoMood) { const m = J.moodForClock(); if (m !== J.settings.mood) J.setMood(m); } }
@@ -285,7 +312,9 @@
   J.fx = fx;
 
   function boot() {
-    J.render.init(document.getElementById('view'));
+    const cv = document.getElementById('view');
+    J.three3d = J.s3d.available() && J.s3d.init(cv);
+    if (!J.three3d) J.render.init(cv);
     rebuild();
     if (J.settings.autoMood) J.setMood(J.moodForClock(), true);
     J.input.init(document.getElementById('stage'));

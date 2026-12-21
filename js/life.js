@@ -41,14 +41,51 @@
       cur: [0.25, 0.45], sens: [0.45, 0.75],
     },
   };
+  Object.assign(SP, {
+    ember: {
+      len: 17, thick: 0.1, spd: [30, 52], max: 150, depth: [0.3, 0.66], school: 0.9, soc: 0.9,
+      top: [0.04, 0.055, 0.08, 0.105, 0.125, 0.135, 0.14, 0.135, 0.115, 0.085, 0.035],
+      bot: [0.04, 0.055, 0.085, 0.115, 0.135, 0.145, 0.145, 0.135, 0.11, 0.08, 0.035],
+      dorsal: [0.62, 0.48, 0.11], anal: [0.42, 0.2, 0.08], tail: 0.25, fork: 0.11, eye: 0.06,
+      cols: { d: [188, 86, 48], f: [242, 112, 58], b: [252, 172, 120], fin: [250, 118, 66], iris: [230, 90, 40] },
+      cur: [0.2, 0.45], sens: [0.55, 0.9],
+    },
+    rummy: {
+      len: 25, thick: 0.09, spd: [38, 60], max: 170, depth: [0.36, 0.64], school: 1.0, soc: 1.3,
+      top: [0.035, 0.05, 0.07, 0.09, 0.105, 0.115, 0.12, 0.118, 0.105, 0.08, 0.03],
+      bot: [0.035, 0.05, 0.075, 0.1, 0.115, 0.125, 0.125, 0.115, 0.1, 0.075, 0.03],
+      dorsal: [0.62, 0.48, 0.1], anal: [0.42, 0.2, 0.07], tail: 0.25, fork: 0.12, eye: 0.05,
+      cols: { d: [150, 160, 150], f: [206, 214, 208], b: [236, 238, 232], fin: [236, 236, 236], iris: [210, 40, 40] },
+      cur: [0.15, 0.35], sens: [0.6, 0.95],
+    },
+    guppy: {
+      len: 21, thick: 0.1, spd: [22, 40], max: 130, depth: [0.1, 0.45], school: 0.15, soc: 0.3,
+      top: [0.05, 0.06, 0.08, 0.1, 0.12, 0.13, 0.135, 0.13, 0.115, 0.09, 0.04],
+      bot: [0.05, 0.06, 0.08, 0.1, 0.12, 0.14, 0.15, 0.14, 0.12, 0.09, 0.04],
+      dorsal: [0.5, 0.3, 0.16], anal: [0.42, 0.28, 0.07], tail: 0.55, fork: 0.0, eye: 0.06,
+      cols: { d: [118, 128, 138], f: [178, 188, 198], b: [226, 226, 220], fin: [240, 120, 60], iris: [60, 60, 60] },
+      cur: [0.5, 0.8], sens: [0.4, 0.7],
+    },
+    rainbow: {
+      len: 46, thick: 0.07, spd: [30, 50], max: 160, depth: [0.18, 0.55], school: 0.6, soc: 0.6,
+      top: [0.05, 0.07, 0.11, 0.16, 0.21, 0.24, 0.245, 0.22, 0.17, 0.11, 0.04],
+      bot: [0.05, 0.07, 0.1, 0.14, 0.18, 0.2, 0.2, 0.18, 0.14, 0.09, 0.035],
+      dorsal: [0.56, 0.28, 0.13], anal: [0.56, 0.14, 0.11], tail: 0.24, fork: 0.07, eye: 0.06,
+      cols: { d: [64, 76, 150], f: [116, 128, 204], b: [244, 190, 88], fin: [244, 170, 60], iris: [224, 224, 224] },
+      cur: [0.4, 0.65], sens: [0.4, 0.7],
+    },
+  });
   L.SP = SP;
+  L.ORDER = ['neon', 'ember', 'rummy', 'harlequin', 'guppy', 'rainbow', 'gourami', 'cory'];
 
   // ---------- population ----------
   L.populate = () => {
     const V = J.view, D = V.D, u = V.u;
     L.fish.length = 0; L.shrimp.length = 0; L.snails.length = 0; L.parts.length = 0; L.flies.length = 0;
     const area = J.clamp((V.W * V.H) / (390 * 844), 0.6, 1.6), q = J.qualityMul();
-    const counts = { neon: Math.round(10 * area), harlequin: Math.round(7 * area), gourami: 1, cory: Math.round(6 * Math.min(area, 1.3)) };
+    const pop = { calm: 0.65, lively: 1, busy: 1.4 }[J.settings.population] || 1;
+    const k = area * pop;
+    const counts = { neon: Math.round(10 * k), ember: Math.round(9 * k), rummy: Math.round(8 * k), harlequin: Math.round(6 * k), guppy: Math.round(5 * k), rainbow: Math.max(2, Math.round(3 * k)), gourami: 1, cory: Math.round(6 * Math.min(k, 1.4)) };
     for (const sp in counts) {
       const S = SP[sp];
       for (let i = 0; i < counts[sp]; i++) {
@@ -71,6 +108,7 @@
           for (let k = 0; k < 16; k++) f.spots.push([J.rand(0.15, 0.75), J.rand(-0.5, 0.7), J.rand(0.012, 0.025)]);
         }
         if (sp === 'gourami') { f.companion = true; L.companion = f; }
+        if (sp === 'guppy') f.variant = i % 5;
         L.fish.push(f);
       }
     }
@@ -169,7 +207,7 @@
   // ---------- bubbles ----------
   L.addBubble = (x, y, Z, r, vy) => {
     if (L.bubbles.length > 160) return;
-    L.bubbles.push({ kind: 'bubble', x, y, Z, r, vy: vy || 0, ph: Math.random() * 6.28, wob: J.rand(0.6, 1.4) });
+    L.bubbles.push({ kind: 'bubble', x, y, Z, r, vy: vy || 0, ph: Math.random() * 6.28, wob: J.rand(0.6, 1.6), drift: J.rand(-7, 7) });
   };
   L.bubblesAtScreen = (sx, sy, n, Z) => {
     Z = Z === undefined ? J.view.D * J.rand(0.05, 0.2) : Z;
@@ -203,11 +241,17 @@
     L.puffs.push({ x, y: y - 4, Z, r: 6 * J.view.u, a: 0.32 * Math.min(1, amount), grow: 18 * amount });
   };
   L.dropFood = (sx) => {
-    const n = 4 + ((Math.random() * 4) | 0);
+    const type = J.settings.food || 'flakes';
+    const n = type === 'worms' ? 3 + ((Math.random() * 3) | 0) : 4 + ((Math.random() * 4) | 0);
     for (let i = 0; i < n; i++) {
       if (L.food.length > 70) break;
       const Z = J.view.D * J.rand(0.08, 0.45), x = J.ux(sx + J.rand(-14, 14), Z);
-      L.food.push({ kind: 'food', x, y: J.surfY() + 1, Z, vx: J.rand(-6, 6), vy: 0, float: J.rand(1.8, 3.6), rot: Math.random() * 6, s: J.rand(1.6, 2.8) * J.view.u, c: (Math.random() * 3) | 0, floor: 0 });
+      L.food.push({
+        kind: 'food', type, x, y: J.surfY() + 1, Z, vx: J.rand(-6, 6), vy: 0, rot: Math.random() * 6, c: (Math.random() * 3) | 0, floor: 0,
+        float: type === 'flakes' ? J.rand(1.8, 3.6) : type === 'worms' ? J.rand(0.2, 0.6) : 0,
+        sink: (type === 'pellets' ? 34 : type === 'worms' ? 20 : 12) * J.view.u * J.rand(0.85, 1.15),
+        s: (type === 'pellets' ? J.rand(2.4, 3) : type === 'worms' ? J.rand(2.2, 3) : J.rand(1.6, 2.8)) * J.view.u,
+      });
     }
     J.field.disturb(sx, J.surfScreen(J.view.D * 0.2), 12, -10);
     J.audio.plip(sx / J.view.W);
@@ -542,8 +586,13 @@
     // air stone tucked behind the big stone + oxygen pearls from leaves
     const rk = J.world.rocks[0];
     if (rk) {
-      L.stoneAcc = (L.stoneAcc || 0) + dt * set.bubbles * 9;
-      while (L.stoneAcc > 1) { L.stoneAcc--; L.addBubble(rk.x + rk.r * 0.3 + J.rand(-3, 3), rk.y - rk.r * 0.2, rk.Z + rk.r * 0.9, J.rand(1, 2.6) * u, -J.rand(5, 20)); }
+      // the stone breathes out little bursts rather than a steady pole of bubbles
+      L.stoneT = (L.stoneT || 0) - dt;
+      if (L.stoneT <= 0) {
+        L.stoneT = J.rand(0.6, 2.4) / Math.max(0.05, set.bubbles);
+        const n = 1 + ((Math.random() * 4 * set.bubbles + 0.5) | 0);
+        for (let i = 0; i < n; i++) L.addBubble(rk.x + rk.r * 0.3 + J.rand(-7, 7), rk.y - rk.r * 0.2 - i * 5, rk.Z + rk.r * 0.9 + J.rand(-8, 8), J.rand(0.9, 2.8) * u, -J.rand(5, 25));
+      }
     }
     if (Math.random() < dt * set.bubbles * 0.5 && J.world.clumps.length) {
       const c = J.world.clumps[(Math.random() * J.world.clumps.length) | 0], l = c.leaves[(Math.random() * c.leaves.length) | 0];
@@ -555,7 +604,7 @@
       b.vy += (term - b.vy) * Math.min(1, dt * 2.5);
       b.ph += dt * 7 * b.wob;
       const s = toScreen(b), fl = J.flow.sample(s.x, s.y);
-      b.x += (Math.sin(b.ph) * 9 * b.wob + fl.x * 0.8) * dt; b.y += (b.vy + fl.y * 0.5) * dt;
+      b.x += (Math.sin(b.ph) * 12 * b.wob + (b.drift || 0) + fl.x * 0.8) * dt; b.y += (b.vy + fl.y * 0.5) * dt;
       b.r += dt * 0.06;
       if (b.y <= surf + b.r) {
         L.bubbles.splice(i, 1);
@@ -604,7 +653,7 @@
       const s = toScreen(f), fl = J.flow.sample(s.x, s.y);
       if (f.float > 0) { f.float -= dt; f.y = J.surfY() + 1; f.x += (fl.x * 0.6 + f.vx) * dt; }
       else if (f.floor === 0) {
-        f.vy += (12 * J.view.u - f.vy) * dt; f.rot += dt * 1.5;
+        f.vy += ((f.sink || 12 * J.view.u) - f.vy) * dt * 1.5; f.rot += dt * (f.type === 'worms' ? 6 : 1.5);
         f.x += (fl.x * 0.5 + Math.sin(f.rot * 2) * 4) * dt; f.y += (f.vy + fl.y * 0.3) * dt;
         const fy = J.floorY(f.x, f.Z) - 1;
         if (f.y >= fy) { f.y = fy; f.floor = 0.001; }

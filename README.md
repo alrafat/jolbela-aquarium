@@ -1,15 +1,16 @@
 # জলবেলা — Jolbela
 
-A calm, touchable digital aquarium for phones, tablets and computers. You can open it after a long day, touch the water, and watch a small golden fish come over to say hello.
+A calm, touchable 3D aquarium for phones, tablets and computers. You can open it after a long day, touch the water, and watch a small golden fish come over to say hello.
 
 There are no goals, scores, timers or ads. The tank keeps living whether you touch it or not.
 
 ## What's in the tank
 
-- **Fish:** neon tetras that school together, harlequin rasboras, corydoras that root around in the sand (and now and then dash up for air), and one golden honey gourami. The gourami is your companion and has a small pale mark behind its eye.
+- **Fish (8 kinds):** neon tetras, ember tetras, rummy-nose tetras, harlequin rasboras, fancy guppies in five colours, boesemani rainbowfish, corydoras that root around in the sand (and now and then dash up for air), and one golden honey gourami. Each kind has its own body shape, fins and markings, and they swim with a real side-to-side body wave. The gourami is your companion and has a small pale mark behind its eye.
+- **How many:** about 48 fish on a phone and about 75 on a large screen, at the default *Lively* setting. *Calm* and *Busy* change that.
 - **Other life:** cherry shrimp walk over the stones and driftwood. Two of them start out hidden in the moss. Two nerite snails creep along very slowly.
-- **Aquascape:** sloped sand with pebbles, carpet plants, fallen almond leaves and tiny shells. There is branching driftwood with moss and java fern, stones with anubias, dwarf hairgrass, tall vallisneria, and floating plants with dangling roots.
-- **Light:** sunlight comes in from above with moving caustics and soft light rays. The underside of the water surface works like a rippling mirror.
+- **Aquascape:** sloped sand with pebbles, carpet plants, fallen almond leaves and tiny shells. There is branching driftwood with moss and java fern, split stones with anubias, dwarf hairgrass, tall vallisneria that sways in the current, red and green stem plants, and floating plants with dangling roots.
+- **Light:** sunlight comes in from above with moving caustics on everything and soft light rays. The underside of the water surface works like a rippling mirror.
 
 ## Touching the water
 
@@ -24,15 +25,15 @@ There are no goals, scores, timers or ads. The tank keeps living whether you tou
 
 A small round button sits in the bottom-right corner. It opens a toolbar that fades away again when you stop using it.
 
-- **Sound:** the sound is made live in the browser (water, the filter, bubbles, rain and distant thunder) and starts switched off. There's also a volume slider and a setting for gentle vibration.
-- **Feed:** turn it on and tap anywhere to drop food at the surface. The flakes float for a moment, then sink. Fish pick them up near the top and the corydoras and shrimp clean up the bottom.
-- **Water:** change 15%, 25% or 40% of the water automatically, or drag the level slider and use *Hold to refill*. While it drains a siphon appears, and fresh water pours in at the top left. The fish always stay under the water, and afterwards the water is a little clearer. Sliders set the clarity, the filter current and the bubbles.
-- **Light and weather:** choose Morning mist, Quiet afternoon, Golden hour, Monsoon, Midnight blue or Firefly night. Each change fades in over about seven seconds. You can also let it follow the time of day.
+- **Sound:** the sound is made live in the browser and starts switched off. It's built from bubble physics and filtered noise, so it sounds like water: a gentle filter trickle, the air stone, soft gloops at the surface, rain and distant thunder. There are sliders for the overall volume, the background water and the touch sounds, and a setting for gentle vibration.
+- **Feed:** pick flakes (float, then sink slowly), sinking pellets (for the corydoras and shrimp) or bloodworms (wriggle as they fall), then tap anywhere to drop food.
+- **Water:** change 15%, 25% or 40% of the water automatically, or drag the level slider and use *Hold to refill*. While it drains a siphon appears, and fresh water pours in at the top left. The fish always stay under the water, and afterwards the water is a little clearer. Sliders set the clarity, the filter current, the bubbles and a tea tint (blackwater, like a tank with leaves in it).
+- **Light and weather:** choose Morning mist, Quiet afternoon, Golden hour, Monsoon, Midnight blue or Firefly night. Each change fades in over about seven seconds. You can also let it follow the time of day, and set the brightness.
 - **Clean the glass:** a faint film appears on the glass and you wipe it away with your finger.
 - **Stillness:** the controls fade out and the light softens. If you rest your finger on the water, a slow glow grows for about four seconds and shrinks for about six. Touch the bottom-right corner to bring the controls back.
-- **Settings:** choose the level of detail (Balanced, High or Ultra) and give your companion a name.
+- **Settings:** the level of detail (Balanced, High or Ultra), how many fish (Calm, Lively, Busy), how many plants (Sparse, Natural, Lush), a slow camera drift, and a name for your companion.
 
-The page remembers your choices on your device, if the browser allows it.
+The page remembers your choices on your device, if the browser allows it. If frames get slow, it lowers the rendering resolution by itself without moving any fish.
 
 ## How it's built
 
@@ -40,16 +41,18 @@ It's a plain web page made of `index.html` and a few files in `js/`. There's no 
 
 | File | Role |
 | --- | --- |
-| `js/core.js` | Shared helpers, saved settings, the six light moods and the 3D-to-screen view |
+| `js/core.js` | Shared helpers, saved settings, the six light moods and the perspective view |
 | `js/water.js` | The ripple simulation and a coarse grid of local water currents |
-| `js/world.js` | Builds the aquascape (sand, stones, driftwood, plants) and draws the moving plants |
-| `js/life.js` | Fish anatomy and schooling behaviour, plus shrimp, snails, bubbles, particles, sediment and food |
-| `js/render.js` | A WebGL shader for refraction, caustics, light rays, the mirror surface and mood light, with a Canvas 2D fallback |
-| `js/audio.js` | Sound made with the Web Audio API |
+| `js/world.js` | Lays out the aquascape (sand, stones, driftwood, plants) and their sway |
+| `js/life.js` | The eight species, schooling behaviour, the companion, shrimp, snails, bubbles, particles and food |
+| `js/scene3d.js` | The 3D scene in Three.js: fish models, plants, wood, stones, caustics, and the water pass (refraction, mirror surface, rays, mood light, glass) |
+| `js/render.js` | The older 2D renderer, used only when 3D isn't available |
+| `js/audio.js` | Water sound made with the Web Audio API |
 | `js/input.js` | Touch, mouse and stylus input, and pinch zoom |
 | `js/ui.js` | The toolbar and its panels |
 | `js/main.js` | Sizing, the frame loop, water changes, weather, the glass and stillness |
+| `js/vendor/three.min.js` | Three.js r158 (MIT licence, see `three.LICENSE`) |
 
-Each frame, the scene is painted into an offscreen 2D canvas. A WebGL pass then bends it through the moving water. If WebGL isn't available, the page falls back to plain Canvas 2D on its own. To try that path, add `?canvas` to the address.
+The page loads Three.js from the jsDelivr CDN and falls back to the copy in `js/vendor/` when that isn't reachable. If WebGL isn't available at all, it falls back to the 2D renderer. To try that path, add `?canvas` to the address.
 
 To run it on your own computer, serve the folder with any static server, for example `npx serve .`, and open the address it prints.

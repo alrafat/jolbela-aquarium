@@ -83,7 +83,12 @@
     const y0 = Math.max(0, Math.floor(gy - r)), y1 = Math.min(W2.h - 1, Math.ceil(gy + r));
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const dx = x - gx, dy = y - gy, d2 = (dx * dx + dy * dy) / (r * r);
-      if (d2 < 1) { const k = (1 - d2) * (1 - d2), i = y * W2.w + x; W2.vx[i] += fx * k; W2.vy[i] += fy * k; }
+      if (d2 < 1) {
+        const k = (1 - d2) * (1 - d2), i = y * W2.w + x;
+        let nx = W2.vx[i] + fx * k, ny = W2.vy[i] + fy * k; const m = Math.hypot(nx, ny);
+        if (m > 420) { nx *= 420 / m; ny *= 420 / m; }
+        W2.vx[i] = nx; W2.vy[i] = ny;
+      }
     }
   };
   W2.update = (dt) => {

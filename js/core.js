@@ -31,6 +31,7 @@
     mood: 'afternoon', autoMood: false, soundOn: false, volume: 0.6, haptics: true,
     quality: J.coarse ? 'balanced' : 'high', name: '', trust: 0.2,
     clarity: 0.75, filter: 0.4, bubbles: 0.5,
+    population: 'lively', plants: 'natural', food: 'flakes', blackwater: 0, brightness: 1, drift: false, ambience: 0.8, effects: 0.8,
   };
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
@@ -93,11 +94,13 @@
     V.cx = W * 0.5; V.cy = H * (V.portrait ? 0.4 : 0.42);
     V.k = V.portrait ? 0.32 : 0.42;
     V.D = Math.min(W, H) * 0.9;
+    V.camDist = (V.D * (1 - V.k)) / V.k;
     V.surf0 = H * 0.045; V.floor = H * 0.915; V.slope = H * 0.05;
     V.u = J.clamp(Math.sqrt(W * H) / 600, 0.72, 1.7);
     V.fishK = V.portrait ? 1.3 : W < 900 ? 1.15 : 1.0;
   };
-  J.pz = (Z) => 1 - V.k * (Z / V.D);
+  // true perspective: the eye sits camDist in front of the glass (matches the Three.js camera)
+  J.pz = (Z) => V.camDist / (V.camDist + Z);
   J.sx = (x, Z) => V.cx + (x - V.cx) * J.pz(Z);
   J.sy = (y, Z) => V.cy + (y - V.cy) * J.pz(Z);
   J.ux = (sx, Z) => V.cx + (sx - V.cx) / J.pz(Z);

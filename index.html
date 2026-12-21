@@ -63,6 +63,7 @@ input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radiu
 #hold{touch-action:none}
 input[type=text]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;padding:10px 12px;user-select:text;-webkit-user-select:text}
 .hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+#nameTag{position:fixed;left:0;top:0;pointer-events:none;font:500 13px/1 "Hind Siliguri",system-ui,sans-serif;color:rgba(255,246,226,.95);text-shadow:0 1px 8px rgba(0,20,20,.7);opacity:0;transition:opacity .6s;white-space:nowrap;z-index:2}
 #corner{position:fixed;right:0;bottom:0;width:calc(84px + var(--sr));height:calc(84px + var(--sb));z-index:7;display:none}
 #corner.on{display:block}
 #corner i{position:absolute;right:calc(26px + var(--sr));bottom:calc(26px + var(--sb));width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.35);animation:dot 3.5s ease forwards}
@@ -74,6 +75,7 @@ body.still #fab,body.still #bar,body.still .panel{opacity:0!important;pointer-ev
 <body>
 <div id="stage" aria-label="Aquarium. Touch the water."><canvas id="view"></canvas></div>
 <div id="sig" aria-hidden="true">জলবেলা</div>
+<div id="nameTag" aria-hidden="true"></div>
 
 <div id="bar" role="toolbar" aria-label="Aquarium controls">
   <button data-a="sound" aria-label="Sound" title="Sound"><svg class="ic" viewBox="0 0 24 24"><path d="M4 10h3l4-3.5v11L7 14H4z"/><path class="w1" d="M15 9.5a3.6 3.6 0 0 1 0 5"/><path class="w2" d="M17.6 7a7.2 7.2 0 0 1 0 10"/><path class="mute" d="M15.5 10l4 4M19.5 10l-4 4"/></svg></button>
@@ -91,7 +93,15 @@ body.still #fab,body.still #bar,body.still .panel{opacity:0!important;pointer-ev
   <h2>Sound</h2>
   <div class="row"><label for="snd">Underwater sound</label><button class="switch" id="snd" role="switch" aria-checked="false"></button></div>
   <div class="row"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.01"></div>
+  <div class="row"><label for="amb">Water ambience</label><input type="range" id="amb" min="0" max="1" step="0.01"></div>
+  <div class="row"><label for="sfx">Touch sounds</label><input type="range" id="sfx" min="0" max="1" step="0.01"></div>
   <div class="row"><label for="hap">Gentle vibration</label><button class="switch" id="hap" role="switch" aria-checked="true"></button></div>
+</section>
+
+<section class="panel" id="p-feed" aria-label="Feeding">
+  <h2>Feeding · tap the water to drop food</h2>
+  <div class="seg" id="foods"><button data-f="flakes">Flakes</button><button data-f="pellets">Pellets</button><button data-f="worms">Bloodworms</button></div>
+  <p class="hint">Flakes float a while, pellets sink fast for the corydoras, bloodworms wriggle down slowly.</p>
 </section>
 
 <section class="panel" id="p-water" aria-label="Water">
@@ -104,6 +114,7 @@ body.still #fab,body.still #bar,body.still .panel{opacity:0!important;pointer-ev
       <div class="row"><label for="clar">Clarity</label><input type="range" id="clar" min="0" max="1" step="0.01"></div>
       <div class="row"><label for="filt">Current</label><input type="range" id="filt" min="0" max="1" step="0.01"></div>
       <div class="row"><label for="bub">Bubbles</label><input type="range" id="bub" min="0" max="1" step="0.01"></div>
+      <div class="row"><label for="blk">Tea tint</label><input type="range" id="blk" min="0" max="1" step="0.01"></div>
     </div>
   </div>
 </section>
@@ -111,13 +122,19 @@ body.still #fab,body.still #bar,body.still .panel{opacity:0!important;pointer-ev
 <section class="panel" id="p-mood" aria-label="Light and weather">
   <h2>Light and weather</h2>
   <div class="chips" id="moods"></div>
-  <div class="row" style="margin-top:12px"><label for="clock">Follow the time of day</label><button class="switch" id="clock" role="switch" aria-checked="false"></button></div>
+  <div class="row" style="margin-top:12px"><label for="bright">Brightness</label><input type="range" id="bright" min="0.6" max="1.4" step="0.01"></div>
+  <div class="row"><label for="clock">Follow the time of day</label><button class="switch" id="clock" role="switch" aria-checked="false"></button></div>
 </section>
 
 <section class="panel" id="p-set" aria-label="Settings">
   <h2>Settings</h2>
   <div class="row" style="margin-top:0"><label>Detail</label></div>
   <div class="seg" id="quality"><button data-q="balanced">Balanced</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div>
+  <div class="row" style="margin-top:14px"><label>Fish</label></div>
+  <div class="seg" id="pop"><button data-p="calm">Calm</button><button data-p="lively">Lively</button><button data-p="busy">Busy</button></div>
+  <div class="row" style="margin-top:14px"><label>Plants</label></div>
+  <div class="seg" id="plants"><button data-pl="sparse">Sparse</button><button data-pl="natural">Natural</button><button data-pl="lush">Lush</button></div>
+  <div class="row" style="margin-top:14px"><label for="drift">Gentle camera drift</label><button class="switch" id="drift" role="switch" aria-checked="false"></button></div>
   <div class="row" style="margin-top:16px"><label for="name">Name your golden gourami</label></div>
   <input type="text" id="name" maxlength="24" autocomplete="off" placeholder="A name of your choosing">
   <p class="hint">It has a small pale mark behind its eye.</p>
@@ -125,12 +142,15 @@ body.still #fab,body.still #bar,body.still .panel{opacity:0!important;pointer-ev
 
 <div id="corner" aria-label="Show controls"><i></i></div>
 
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script>if (!window.THREE) document.write('<script src="js/vendor/three.min.js"><\/script>');</script>
 <script src="js/core.js"></script>
 <script src="js/water.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/world.js"></script>
 <script src="js/life.js"></script>
 <script src="js/render.js"></script>
+<script src="js/scene3d.js"></script>
 <script src="js/input.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

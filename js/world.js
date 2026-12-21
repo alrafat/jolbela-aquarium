@@ -40,8 +40,10 @@
     // ---------- driftwood ----------
     const segs = Wd.segs;
     const topLimit = V.surf0 + H * 0.12;
+    Wd.chains = [];
     function grow(x, y, z, ang, len, r, depth) {
       if (segs.length > (depth >= 2 ? 999 : 190)) return;
+      const chain = []; Wd.chains.push(chain);
       let px = x, py = y, pz = z, a = ang; const n = 6;
       for (let s = 0; s < n; s++) {
         a += (R() - 0.5) * 0.5;
@@ -50,7 +52,8 @@
         if (ny < topLimit) { ny = topLimit + R() * 10; a = a * 0.6; }
         const nz = J.clamp(pz + (R() - 0.5) * l * 0.4, 0.3 * D, 0.62 * D);
         const r0 = r * (1 - (s / n) * 0.55), r1 = r * (1 - ((s + 1) / n) * 0.55);
-        segs.push({ x0: px, y0: py, z0: pz, x1: nx, y1: ny, z1: nz, r0, r1, moss: R() < 0.45 });
+        const sg = { x0: px, y0: py, z0: pz, x1: nx, y1: ny, z1: nz, r0, r1, moss: R() < 0.45 };
+        segs.push(sg); chain.push(sg);
         if (depth > 0 && s >= 1 && R() < 0.36) grow(nx, ny, nz, a + (R() < 0.5 ? -1 : 1) * (0.5 + R() * 0.55), len * (0.3 + R() * 0.25), r1 * 0.62, depth - 1);
         else if (depth >= 0 && s >= 2 && R() < 0.2) grow(nx, ny, nz, a + (R() < 0.5 ? -1 : 1) * (0.7 + R() * 0.5), len * 0.12, r1 * 0.45, -1);
         px = nx; py = ny; pz = nz;
@@ -94,7 +97,7 @@
     }
 
     // ---------- plants ----------
-    const q = J.qualityMul();
+    const q = J.qualityMul() * ({ sparse: 0.7, natural: 1, lush: 1.4 }[J.settings.plants] || 1);
     // vallisneria along the back, thicker in the corners to keep the middle open
     const nV = Math.round((V.portrait ? 46 : 64) * q);
     for (let i = 0; i < nV; i++) {
@@ -137,6 +140,19 @@
       Wd.tufts.push({ kind: 'tuft', x, y, Z, sx: J.sx(x, Z), sy: J.sy(y, Z), p: J.pz(Z), blades, b: 0, bv: 0, col: J.rgba(J.fogged([80 * g, 140 * g, 52 * g], Z)), col2: J.rgba(J.fogged([120 * g, 170 * g, 70 * g], Z)) });
     }
 
+    // stem plants (3D view): red ludwigia, pink rotala and green bacopa clusters for colour
+    Wd.stems = [];
+    const stemDefs = V.portrait ? [[0.07, 0.7, 'red'], [0.93, 0.66, 'pink'], [0.6, 0.74, 'green'], [0.2, 0.62, 'pink']] : [[0.05, 0.72, 'red'], [0.27, 0.8, 'green'], [0.9, 0.7, 'pink'], [0.66, 0.78, 'red'], [0.45, 0.86, 'pink']];
+    for (const [fx, fz, type] of stemDefs) {
+      const Z0 = fz * V.D, x0 = J.ux(W * fx, Z0), stems = [];
+      const n = Math.round(8 * q);
+      for (let i = 0; i < n; i++) {
+        const Z = Z0 + (R() - 0.5) * V.D * 0.1, x = x0 + (R() - 0.5) * 46 * u;
+        stems.push({ x, Z, y: J.floorY(x, Z), h: (V.floor - V.surf0) * (type === 'green' ? 0.25 + R() * 0.2 : 0.32 + R() * 0.28), ph: R() * 6.28, lean: (R() - 0.5) * 0.25 });
+      }
+      Wd.stems.push({ kind: 'stems', type, x: x0, Z: Z0, sx: J.sx(x0, Z0), sy: J.sy(J.floorY(x0, Z0), Z0), b: 0, bv: 0, stems });
+    }
+
     // floating frogbit leaves with dangling roots
     const nF = V.portrait ? 7 : 9;
     for (let i = 0; i < nF; i++) {
@@ -146,11 +162,13 @@
     }
 
     // ---------- static sprites ----------
-    buildWood(segs);
-    for (const p of Wd.perches) if (p.seg) p.sz = p.seg.sprZ - 1;
-    hiFern.sz = hi.sprZ - 1.5; lyingAnub.sz = lyingSeg.sprZ - 1.5;
-    for (const r of Wd.rocks) Wd.sprites.push(rockSprite(r));
-    buildBackground(R);
+    if (!J.three3d) {
+      buildWood(segs);
+      for (const p of Wd.perches) if (p.seg) p.sz = p.seg.sprZ - 1;
+      hiFern.sz = hi.sprZ - 1.5; lyingAnub.sz = lyingSeg.sprZ - 1.5;
+      for (const r of Wd.rocks) Wd.sprites.push(rockSprite(r));
+      buildBackground(R);
+    }
 
     // favourite resting spot: just under the longest low branch
     const rest = segs.filter((s) => s.y0 > V.floor - H * 0.45).sort((a, b) => b.r0 - a.r0)[0] || segs[0];
@@ -471,6 +489,10 @@
       const f = flow.sample(c.sx, c.sy - 20);
       spring(c, f.x * 0.01 + J.noise(t * 0.25 + c.sx) * 0.05, 6, 3);
     }
+    for (const c of Wd.stems || []) {
+      const f = flow.sample(c.sx, c.sy - 60);
+      spring(c, f.x * 0.012 + J.noise(t * 0.22 + c.sx) * 0.08, 4, 2.2);
+    }
     for (const tf of Wd.tufts) {
       const f = flow.sample(tf.sx, tf.sy - 10);
       spring(tf, f.x * 0.02 + J.noise(t * 0.4 + tf.sx * 0.1) * 0.08, 7, 3);
@@ -497,6 +519,10 @@
     for (const c of Wd.clumps) {
       const d = Math.hypot(c.sx - sx, c.sy - 25 * c.p - sy);
       if (d < radius + 40 * c.p) { c.bv += (c.sx < sx ? -1 : 1) * strength * 0.8 * (1 - d / (radius + 40 * c.p)); if (d < 45 * c.p) hit = hit || c; }
+    }
+    for (const c of Wd.stems || []) {
+      const d = Math.hypot(c.sx - sx, c.sy - 60 * J.view.u - sy);
+      if (d < radius + 50) { c.bv += (c.sx < sx ? -1 : 1) * strength * 0.9 * (1 - d / (radius + 50)); if (d < 40) hit = hit || c; }
     }
     for (const tf of Wd.tufts) {
       const d = Math.hypot(tf.sx - sx, tf.sy - 10 - sy);

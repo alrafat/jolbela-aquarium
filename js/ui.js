@@ -26,6 +26,14 @@
       J.save(); UI.refresh();
     });
     $('vol').addEventListener('input', (e) => { J.audio.setVolume(+e.target.value); J.save(); });
+    $('amb').addEventListener('input', (e) => { J.settings.ambience = +e.target.value; J.audio.setLevels(); J.save(); });
+    $('sfx').addEventListener('input', (e) => { J.settings.effects = +e.target.value; J.audio.setLevels(); J.save(); });
+    $('foods').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; J.settings.food = b.dataset.f; J.save(); setFeed(true); UI.refresh(); });
+    $('blk').addEventListener('input', (e) => { J.settings.blackwater = +e.target.value; J.save(); });
+    $('bright').addEventListener('input', (e) => { J.settings.brightness = +e.target.value; J.save(); });
+    $('pop').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b || b.dataset.p === J.settings.population) return; J.settings.population = b.dataset.p; J.save(); UI.refresh(); J.rebuild(); });
+    $('plants').addEventListener('click', (e) => { const b = e.target.closest('[data-pl]'); if (!b || b.dataset.pl === J.settings.plants) return; J.settings.plants = b.dataset.pl; J.save(); UI.refresh(); J.rebuild(); });
+    $('drift').addEventListener('click', () => { J.settings.drift = !J.settings.drift; J.save(); UI.refresh(); });
     $('hap').addEventListener('click', () => { J.settings.haptics = !J.settings.haptics; J.save(); UI.refresh(); if (J.settings.haptics) try { navigator.vibrate && navigator.vibrate(10); } catch (e) {} });
 
     // water
@@ -95,18 +103,18 @@
     for (const b of document.querySelectorAll('#bar [data-a]')) {
       const a = b.dataset.a, pid = { sound: 'p-sound', water: 'p-water', mood: 'p-mood', set: 'p-set' }[a];
       if (pid) b.classList.toggle('on', pid === id);
+      if (a === 'feed') b.classList.toggle('on', J.mode.feed);
     }
   }
 
   function act(a) {
     if (a === 'sound' || a === 'water' || a === 'mood' || a === 'set') {
       const id = 'p-' + a; showPanel(panel === id ? null : id);
-      if (a === 'sound' && !J.audio.on && !J.settings._askedSound) { J.settings._askedSound = true; }
       return;
     }
+    if (a === 'feed') { const on = !J.mode.feed; setFeed(on); showPanel(on ? 'p-feed' : null); UI.refresh(); return; }
     showPanel(null);
-    if (a === 'feed') setFeed(!J.mode.feed);
-    else if (a === 'glass') { J.mode.glass = !J.mode.glass; if (J.mode.glass) setFeed(false); J.glassMode(J.mode.glass); }
+    if (a === 'glass') { J.mode.glass = !J.mode.glass; if (J.mode.glass) setFeed(false); J.glassMode(J.mode.glass); }
     else if (a === 'still') setStill(true);
     else if (a === 'full') {
       const d = document, el = d.documentElement;
@@ -147,6 +155,11 @@
     $('clock').setAttribute('aria-checked', s.autoMood ? 'true' : 'false');
     for (const b of document.querySelectorAll('#moods [data-m]')) b.classList.toggle('on', b.dataset.m === s.mood);
     for (const b of document.querySelectorAll('#quality [data-q]')) b.classList.toggle('on', b.dataset.q === s.quality);
+    $('amb').value = s.ambience; $('sfx').value = s.effects; $('blk').value = s.blackwater; $('bright').value = s.brightness;
+    $('drift').setAttribute('aria-checked', s.drift ? 'true' : 'false');
+    for (const b of document.querySelectorAll('#foods [data-f]')) b.classList.toggle('on', b.dataset.f === s.food);
+    for (const b of document.querySelectorAll('#pop [data-p]')) b.classList.toggle('on', b.dataset.p === s.population);
+    for (const b of document.querySelectorAll('#plants [data-pl]')) b.classList.toggle('on', b.dataset.pl === s.plants);
   };
   let lastClar = -1;
   UI.waterLevel = (v) => {

@@ -57,7 +57,7 @@
     const now = performance.now(), dt = Math.max(0.004, (now - p.t) / 1000);
     const s = toScene(e.clientX, e.clientY);
     const dx = s.x - p.x, dy = s.y - p.y;
-    const inst = Math.hypot(dx, dy) / dt * J.zoom.z;
+    const inst = Math.min(3000, Math.hypot(dx, dy) / dt * J.zoom.z);
     p.speed += (inst - p.speed) * 0.4;
     // two fingers: pinch to look closer
     if (pinch && ptrs.size === 2) {
