@@ -1,4 +1,4 @@
-/* Jolbela · world: the aquascape (sand, stones, driftwood, plants) — built once per size, drawn every frame */
+/* AquaZen · world: the aquascape (sand, stones, driftwood, plants) — built once per size, drawn every frame */
 (function () {
   'use strict';
   const J = window.J;
@@ -389,6 +389,11 @@
     });
   }
 
+  J.sandWave = (x,Z) => {
+    const u = J.view.u;
+    return (.167*Z + .036*x) / u + 1.48*Math.sin((x*.032 + Z*.017)/u) + .65*Math.sin((x*.051-Z*.019)/u);
+  };
+
   // ---------- background: back wall, distant plants, sand plane, substrate seen through the glass ----------
   function buildBackground(R) {
     const V = J.view, W = V.W, H = V.H, D = V.D, u = V.u, rs = J.rs;
@@ -432,12 +437,21 @@
     sandPath.closePath();
     let minTop = H; for (let i = 1; i < top.length; i += 2) minTop = Math.min(minTop, top[i]);
     const sg = g.createLinearGradient(0, minTop, 0, V.floor);
-    sg.addColorStop(0, J.rgba(J.mix3([150, 134, 104], J.FOG, 0.45))); sg.addColorStop(0.5, '#a89270'); sg.addColorStop(1, '#c9b089');
+    sg.addColorStop(0, '#67a9b1'); sg.addColorStop(0.5, '#c8d6c2'); sg.addColorStop(1, '#f5dfb0');
     g.fillStyle = sg; g.fill(sandPath);
     g.save(); g.clip(sandPath);
     const pZ = () => D * Math.pow(R(), 1.4);
     // grains: one noise image instead of thousands of tiny draws
-    g.drawImage(grainImage(W, H, 0.5, [200, 178, 140], 0.6, 1.3, 0.55), 0, 0, W, H);
+    g.drawImage(grainImage(W, H, 0.5, [235, 218, 174], 0.6, 1.3, 0.4), 0, 0, W, H);
+    for (let Z=0; Z<D; Z+=19*u) {
+      g.beginPath();
+      for (let sx=0; sx<=W+4; sx+=4) {
+        const x = J.ux(sx,Z);
+        g.lineTo(sx,J.sy(J.floorY(x,Z)+4*u*Math.sin(J.sandWave(x,Z)),Z));
+      }
+      g.strokeStyle = 'rgba(34,110,129,.13)';
+      g.lineWidth = 6*u*J.pz(Z); g.stroke();
+    }
     // carpet patches (tiny round leaves)
     for (let pch = 0; pch < 4; pch++) {
       const cZ = D * (0.08 + R() * 0.3), cxs = W * (pch < 2 ? 0.05 + R() * 0.3 : 0.62 + R() * 0.33);

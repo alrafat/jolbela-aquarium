@@ -1,4 +1,4 @@
-# জলবেলা — Jolbela
+# AquaZen
 
 A calm, touchable 3D aquarium for phones, tablets and computers. You can open it after a long day, touch the water, and watch a small golden fish come over to say hello.
 
@@ -6,10 +6,10 @@ There are no goals, scores, timers or ads. The tank keeps living whether you tou
 
 ## What's in the tank
 
-- **Fish (12 kinds):** halfmoon betta, koi angelfish, turquoise discus, clown loaches, neon tetras, ember tetras, rummy-nose tetras, harlequin rasboras, fancy guppies in five colours, boesemani rainbowfish, corydoras that root around in the sand (and now and then dash up for air), and a golden honey gourami by default. Each kind has its own body shape, fins and markings, and they swim with a real side-to-side body wave. The first gourami is your companion and has a small pale mark behind its eye.
+- **Fish (13 kinds)** include a spotted whale shark, halfmoon betta, koi angelfish, turquoise discus, clown loaches, neon tetras, ember tetras, rummy-nose tetras, harlequin rasboras, fancy guppies in five colours, boesemani rainbowfish, corydoras that root around in the sand (and now and then dash up for air), and a golden honey gourami by default. Each kind has its own body shape, fins and markings, and they swim with a real side-to-side body wave. The first gourami is your companion and has a small pale mark behind its eye.
 - **How many:** about 26 fish on a phone and about 50 on a large screen with all species visible, at the default *Lively* setting. *Calm* and *Busy* change that.
 - **Other life:** cherry shrimp walk over the stones and driftwood. Two of them start out hidden in the moss. Two nerite snails creep along very slowly. Water fleas hop through the water and little red worms wave their tails above the sand.
-- **Aquascape:** sloped sand with pebbles, carpet plants, fallen almond leaves and tiny shells. There is branching driftwood with moss and java fern, split stones with anubias, dwarf hairgrass, tall vallisneria that sways in the current, red and green stem plants, and floating plants with dangling roots.
+- **Aquascape:** pale rippled sand with sea stars and scallops, along with pebbles, carpet plants, fallen almond leaves and tiny shells. There is branching driftwood with moss and java fern, split stones with anubias, dwarf hairgrass, tall vallisneria that sways in the current, red and green stem plants, and floating plants with dangling roots.
 - **Reef scenery:** branching sea fans and waving polyps line the banks. Brush them to make them sway. This is a fantasy display combining freshwater fish with reef decorations.
 - **Light:** sunlight comes in from above with moving caustics on everything and soft light rays. The underside of the water surface works like a rippling mirror.
 
@@ -29,7 +29,9 @@ There are no goals, scores, timers or ads. The tank keeps living whether you tou
 
 Choose a tool along the bottom. Tap the same tool again to close its panel. The eye at the top enters Stillness. Press Escape or tap the bottom-right corner to return.
 
-- **Fish** lets you choose any mix of the twelve species. Existing custom tanks keep their fish. To try a new species, select it and choose *Add fish*. Open a species to see its scientific name, native range, typical adult size, swimming zone and habits. *Hide species* keeps the school in reserve. *Show all* brings back hidden schools.
+- **Fish** lets you choose any mix of the thirteen species. Existing custom tanks keep their fish. To try a new species, select it and choose *Add fish*. Open a species to see its scientific name, native range, typical adult size, swimming zone and habits. *Hide species* keeps the school in reserve. *Show all* brings back hidden schools.
+- **Choose an exact count** by entering a number in *Visible fish* or opening a species and adjusting *School size*. Press *Set*. The limit of 90 includes hidden fish. When reducing a group, AquaZen removes unnamed fish first and asks before removing named fish. Schools take turns sending individual fish out to explore, then welcome them back.
+- **Starlight** starts when you tap the sparkle at the top. Watch your fish form a heart, then draw a line for them to swim along. Tap the water to switch between a heart, a figure eight and a flower. Tap the sparkle again to return to free swimming. A temporary size adjustment helps the school fit on the path.
 - **Manage individuals** with *Add fish*, the fish selector and the nickname field. *Find in tank* shows a fish at the glass. *Remove* asks for a second tap before removing that individual. You can keep an empty planted tank or add up to 90 fish. These are simulation limits, not stocking guidance for real animals.
 - **Adjust the view** from the Fish panel. Change *Fish size* from 1× to 3× and raise *Closeness* to encourage fish to swim near the glass. These choices are saved on your device when storage is available.
 
@@ -52,12 +54,13 @@ It's a plain web page made of `index.html` and a few files in `js/`. There's no 
 | `js/core.js` | Shared helpers, saved settings, the six light moods and the perspective view |
 | `js/water.js` | The ripple simulation and a coarse grid of local water currents |
 | `js/world.js` | Lays out the aquascape (sand, stones, driftwood, plants) and their sway |
-| `js/reef.js` | Procedural sea fans and responsive polyps in both views |
+| `js/reef.js` | Sea stars, scallops, procedural sea fans and responsive polyps in both views |
 | `js/habitat.js` | Worms, water fleas, air stone and filter outlet in both views |
-| `js/life.js` | The twelve species, schooling behaviour, the companion, shrimp, snails, bubbles, particles and food |
+| `js/life.js` | The thirteen species, schooling behaviour, the companion, shrimp, snails, bubbles, particles and food |
 | `js/scene3d.js` | The 3D scene in Three.js: fish models, plants, wood, stones, caustics, and the water pass (refraction, mirror surface, rays, mood light, glass) |
 | `js/render.js` | The older 2D renderer, used only when 3D isn't available |
 | `js/audio.js` | Water sound made with the Web Audio API |
+| `js/starlight.js` | Distance sampling, fish formations and glowing trails |
 | `js/input.js` | Touch, mouse and stylus input, and pinch zoom |
 | `js/ui.js` | The toolbar and its panels |
 | `js/main.js` | Sizing, the frame loop, water changes, weather, the glass and stillness |

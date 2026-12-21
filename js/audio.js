@@ -1,4 +1,4 @@
-/* Jolbela · sound: natural water, synthesised live with the Web Audio API (no audio files).
+/* AquaZen · sound: natural water, synthesised live with the Web Audio API (no audio files).
    Most water sound is the ring of tiny bubbles: short sine "blips" that rise in pitch as they
    close. Streams, rain, pouring and touches are clouds of those blips over soft filtered noise,
    sent through a small room reverb so they sit inside the tank. */

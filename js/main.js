@@ -1,4 +1,4 @@
-/* Jolbela · main: sizing, the frame loop, water changes, weather, glass, stillness */
+/* AquaZen · main: sizing, the frame loop, water changes, weather, glass, stillness */
 (function () {
   'use strict';
   const J = window.J;
@@ -211,6 +211,7 @@
         case 'clump': Wd.drawClump(g, o, t); break;
         case 'tuft': Wd.drawTuft(g, o, t); break;
         case 'floater': Wd.drawFloater(g, o, t); break;
+        case 'treasure': J.reef.drawTreasure(g, o); break;
         case 'reef': J.reef.draw(g, o); break;
         case 'worm': case 'outlet': case 'stone': case 'flea': J.habitat.draw(g, o); break;
         case 'fish': L.drawFish(g, o, t); break;
@@ -315,6 +316,7 @@
       }
       J.render.draw(o);
     }
+    if (J.starlight.active) J.starlight.draw(t);
     const p3 = performance.now();
     const pr = (J.prof = J.prof || { upd: 0, draw: 0, gpu: 0 });
     pr.upd += (p1 - p0 - pr.upd) * 0.1; pr.draw += (p2 - p1 - pr.draw) * 0.1; pr.gpu += (p3 - p2 - pr.gpu) * 0.1;
@@ -334,7 +336,7 @@
     autoT -= dt;
     if (autoT <= 0) { autoT = 30; if (J.settings.autoMood) { const m = J.moodForClock(); if (m !== J.settings.mood) J.setMood(m); } }
     saveT -= dt; if (saveT <= 0) { saveT = 20; J.save(); }
-    window.__jolbelaFrames = (window.__jolbelaFrames || 0) + 1;
+    window.__aquazenFrames = (window.__aquazenFrames || 0) + 1;
   }
 
   // advance the simulation without drawing (used by automated checks)

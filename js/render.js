@@ -1,4 +1,4 @@
-/* Jolbela · render: WebGL water pass (refraction, caustics, light, mirror surface) with a Canvas 2D fallback */
+/* AquaZen · render: WebGL water pass (refraction, caustics, light, mirror surface) with a Canvas 2D fallback */
 (function () {
   'use strict';
   const J = window.J;
@@ -144,7 +144,7 @@ void main(){
       R.mode = 'webgl';
       return true;
     } catch (e) {
-      console.warn('Jolbela: WebGL unavailable, using Canvas 2D', e);
+      console.warn('AquaZen: WebGL unavailable, using Canvas 2D', e);
       return initFallback(canvas);
     }
   };

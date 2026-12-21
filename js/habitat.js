@@ -26,7 +26,7 @@
         vx: 0, vy: 0, next: rand(), phase: rand() * 6.28 };
     });
     J.reef.build();
-    H.objects = [...J.reef.beds, H.outlet, H.stone, ...H.worms, ...H.fleas];
+    H.objects = [...J.reef.treasures, ...J.reef.beds, H.outlet, H.stone, ...H.worms, ...H.fleas];
     H.update(0, J.time);
   };
 

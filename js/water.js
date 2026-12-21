@@ -1,4 +1,4 @@
-/* Jolbela · water: a height-field ripple simulation and a coarse current (flow) field */
+/* AquaZen · water: a height-field ripple simulation and a coarse current (flow) field */
 (function () {
   'use strict';
   const J = window.J;

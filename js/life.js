@@ -1,4 +1,4 @@
-/* Jolbela · life: fish, shrimp, snails, bubbles, drifting particles, sediment, food, fireflies */
+/* AquaZen · life: fish, shrimp, snails, bubbles, drifting particles, sediment, food, fireflies */
 (function () {
   'use strict';
   const J = window.J;
@@ -101,6 +101,14 @@
       cols: { d: [20,61,153], f: [14,213,220], b: [38,108,173], fin: [255,93,57], iris: [252,80,31] },
       cur: [.36,.58], sens: [.51,.68],
     },
+    whale: {
+      len: 118, thick: .146, spd: [28,42], max: 89, depth: [.29,.59], school: 0, soc: .24,
+      top: [.032,.044,.057,.08,.105,.124,.135,.13,.112,.088,.032],
+      bot: [.031,.042,.051,.064,.086,.096,.104,.098,.086,.066,.026],
+      dorsal: [.54,.35,.145], anal: [.26,.15,.055], tail: .235, fork: .15, spread: .24, eye: .023,
+      cols: { d:[16,44,83], f:[37,107,143], b:[228,244,233], fin:[26,70,110], iris:[166,228,238] },
+      cur: [.54,.84], sens: [.08,.22],
+    },
     loach: {
       len: 34, thick: .125, spd: [26,43], max: 146, depth: [.62,.86], school: .64, soc: .72,
       top: [.06,.073,.102,.145,.18,.2,.215,.19,.145,.075,.014],
@@ -112,9 +120,10 @@
   });
 
   L.SP = SP;
-  L.ORDER = ['betta', 'angel', 'discus', 'loach', 'neon', 'ember', 'rummy', 'harlequin', 'guppy', 'rainbow', 'gourami', 'cory'];
+  L.ORDER = ['whale', 'betta', 'angel', 'discus', 'loach', 'neon', 'ember', 'rummy', 'harlequin', 'guppy', 'rainbow', 'gourami', 'cory'];
 
   L.names = {
+    whale: 'Whale shark',
     betta: 'Halfmoon betta', angel: 'Koi angelfish', discus: 'Turquoise discus', loach: 'Clown loach',
     neon: 'Neon tetra', ember: 'Ember tetra', rummy: 'Rummy-nose tetra',
     harlequin: 'Harlequin rasbora', guppy: 'Fancy guppy', rainbow: 'Boesemani rainbowfish',
@@ -122,6 +131,7 @@
   };
   L.limit = 90;
   L.facts = {
+    whale: ['Rhincodon typus', 'Warm oceans worldwide', 'Typically 5–10 m', 'Open ocean', 'The largest fish on Earth filters plankton from the water. Each whale shark has a unique constellation of spots.'],
     betta: ['Betta splendens', 'Mainland Southeast Asia', '6–7 cm', 'Upper water', 'The halfmoon is a domestic variety with a broad fan tail. Bettas can breathe air and are territorial.'],
     angel: ['Pterophyllum scalare', 'Amazon basin', '12–15 cm', 'Midwater', 'A koi-patterned variety of freshwater angelfish. The long pelvic fins sense nearby surfaces.'],
     discus: ['Symphysodon spp.', 'Amazon basin', '15–20 cm', 'Midwater', 'The turquoise variety has intricate wavy markings. Young discus feed on mucus produced by their parents.'],
@@ -165,7 +175,7 @@
     const V = J.view;
     let best, score = -1;
     for (let trial = 0; trial < 20; trial++) {
-      const sx = V.W * J.rand(0.09, 0.91);
+      const sx = V.W * (S === SP.whale ? J.rand(.36,.64) : J.rand(0.09, 0.91));
       const x = J.ux(sx, Z), yf = J.rand(S.depth[0], S.depth[1]);
       const floor = J.floorY(x, Z);
       const y = S.bottom ? floor - len * S.bot[6] : J.lerp(J.surfY(), floor, yf);
@@ -189,14 +199,19 @@
     const area = J.clamp((V.W * V.H) / (390 * 844), 0.6, 1.6);
     const pop = { calm: 0.65, lively: 1, busy: 1.4 }[J.settings.population] || 1;
     const k = area * pop * (V.mobile ? 0.44 : 0.57);
-    return { betta: 1, angel: 1, discus: 1, loach: V.mobile ? 2 : 3, neon: Math.round(10 * k), ember: Math.round(9 * k), rummy: Math.round(8 * k), harlequin: Math.round(6 * k), guppy: Math.round(5 * k), rainbow: Math.max(2, Math.round(3 * k)), gourami: 1, cory: Math.round(6 * Math.min(k, 1.4)) };
+    return { whale: 1, betta: 1, angel: 1, discus: 1, loach: V.mobile ? 2 : 3, neon: Math.round(10 * k), ember: Math.round(9 * k), rummy: Math.round(8 * k), harlequin: Math.round(6 * k), guppy: Math.round(5 * k), rainbow: Math.max(2, Math.round(3 * k)), gourami: 1, cory: Math.round(6 * Math.min(k, 1.4)) };
+  }
+
+  function bodyLength(sp, baseLen) {
+    const size = baseLen * J.settings.fishSize;
+    return sp === 'whale' ? Math.min(size, J.view.W * .54, J.view.H * .82) : size;
   }
 
   function createFish(record) {
     const { sp, number } = record, S = SP[sp], V = J.view, u = V.u, D = V.D;
     const Z = D * (sp === 'gourami' || S.spread ? J.rand(0.11, 0.24) : J.rand(0.12, 0.88 - 0.56 * J.settings.proximity));
     const baseLen = S.len * u * V.fishK * J.rand(0.9, 1.1);
-    const len = baseLen * J.settings.fishSize;
+    const len = bodyLength(sp, baseLen);
     const { x, y, yf } = spawn(S, Z, len);
     const f = {
       kind: 'fish', id: nextId++, sp, S, x, y, Z,
@@ -231,6 +246,7 @@
   }
   L.addFish = sp => {
     if (L.stock.length >= L.limit || !L.ORDER.includes(sp)) return;
+    J.settings.population = 'custom';
     const f = newFish(sp, true);
     L.selectSpecies([...J.settings.species, sp]);
     L.saveStock();
@@ -239,9 +255,46 @@
   L.removeFish = f => {
     const i = L.stock.indexOf(f);
     if (i < 0) return;
+    J.settings.population = 'custom';
     L.stock.splice(i, 1);
     L.selectSpecies(J.settings.species);
     L.saveStock();
+  };
+  // Total changes affect visible fish only. Preserve the mix by thinning
+  // the largest schools first, protecting individual additions and names.
+  L.setCount = (sp, count) => {
+    const pool = sp ? L.stock.filter(f => f.sp === sp) : L.fish;
+    const delta = count - pool.length;
+    if (!Number.isInteger(count) || count < 0 || L.stock.length + delta > L.limit || !delta) return false;
+    const types = sp ? [sp] : J.settings.species;
+    const sizes = Object.fromEntries(types.map(k => [k, pool.filter(f => f.sp === k).length]));
+    if (delta < 0) {
+      const rank = f => f.record.name ? 2 : f.record.manual ? 1 : 0;
+      const rest = pool.slice().reverse(), removed = new Set();
+      for (let i = 0; i < -delta; i++) {
+        const f = rest.reduce((a,b) => rank(b) < rank(a) ||
+          (rank(a) === rank(b) && sizes[b.sp] > sizes[a.sp]) ? b : a);
+        rest.splice(rest.indexOf(f),1);
+        sizes[f.sp]--;
+        removed.add(f);
+      }
+      const names = [...removed].map(f => f.record.name).filter(Boolean);
+      if (names.length && !confirm('Remove ' + removed.size + ' fish, including ' + names.join(', ') + '?')) return false;
+      L.stock = L.stock.filter(f => !removed.has(f));
+    } else {
+      const weights = presetCounts();
+      const occupied = types.filter(k => sizes[k]);
+      const mix = occupied.length ? occupied : types;
+      for (let i = 0; i < delta; i++) {
+        const k = mix.reduce((a,b) => sizes[b]/weights[b] < sizes[a]/weights[a] ? b : a);
+        newFish(k, !!sp);
+        sizes[k]++;
+      }
+    }
+    J.settings.population = 'custom';
+    L.selectSpecies(sp && delta > 0 ? [...J.settings.species, sp] : J.settings.species);
+    L.saveStock();
+    return true;
   };
   L.applyPreset = () => {
     const counts = presetCounts();
@@ -281,7 +334,7 @@
       const counts = presetCounts();
       // Upgrade the old all-species default, leaving custom tanks unchanged.
       const enabled = J.settings.species;
-      if (Array.isArray(enabled) && L.ORDER.slice(4).every(sp => enabled.includes(sp)) && enabled.length === 8)
+      if (Array.isArray(enabled) && [8, 12].includes(enabled.length) && L.ORDER.slice(-enabled.length).every(sp => enabled.includes(sp)))
         J.settings.species = L.ORDER.slice();
       for (const sp of L.ORDER) {
         for (let i = 1; i <= counts[sp]; i++) {
@@ -462,6 +515,24 @@
       if (L.companion && L.companion.att) J.settings.trust = Math.min(1, J.settings.trust + dt * 0.006);
     } else if (!fg.down || fg.speed > 420) { for (const f of L.fish) f.att = false; fg.attractT = 0; }
 
+    // Stagger short solo trips. Replace just one explorer at a time so
+    // schoolmates never all change direction on the same frame.
+    for (const sp of J.settings.species) {
+      const group = L.groups[sp];
+      if (!SP[sp].school || !group.length) continue;
+      const slots = group.length > 1 ? Math.max(1, Math.round(group.length*.35)) : 0;
+      const offset = Math.floor((t+group[0].id*2.37)*slots/15);
+      group.forEach((f,i) => {
+        const solo = (i+offset)%group.length < slots;
+        if (solo !== f.solo) {
+          f.solo = solo;
+          f.wt = 0;
+          f.rest = 0;
+        }
+        f.independence = J.lerp(f.independence || 0, solo ? 1 : 0, 1-Math.exp(-dt*1.6));
+      });
+    }
+
     // school targets drift through the open middle
     for (const sp of J.settings.species) {
       if (!SP[sp].school) continue;
@@ -473,7 +544,8 @@
       }
     }
 
-    for (const f of L.fish) updateFish(f, dt, t, act, surf);
+    if (J.starlight.active) J.starlight.swim(dt, t);
+    else for (const f of L.fish) updateFish(f, dt, t, act, surf);
     updateCritters(dt, t);
     J.habitat.update(dt, t);
     updateBubbles(dt, t, surf);
@@ -499,14 +571,21 @@
     const floorY = J.floorY(f.x, f.Z);
     const span = floorY - surf;
     let Ts = f.spd * act * (0.85 + 0.3 * J.noise(t * 0.2 + f.id * 3.1));
-    f.len = J.lerp(f.len, f.baseLen * J.settings.fishSize, Math.min(1, dt * 9));
+    f.len = J.lerp(f.len, bodyLength(f.sp, f.baseLen), Math.min(1, dt * 9));
     f.stateT -= dt; f.wt -= dt;
     if (f.pend > 0 && (f.pend -= dt) <= 0) L.startle(f, f.pendX, f.pendY, f.pendS, false);
 
     // wander target
     if (f.wt <= 0 || Math.hypot(f.wx - f.x, f.wy - f.y) < 20) {
       const sch = S.school > 0 ? L.schools[f.sp] : null;
-      if (sch && Math.random() < S.school) {
+      if (f.solo && sch) {
+        const center = J.sx(sch.x, sch.Z) / V.W;
+        const side = center < .35 ? 1 : center > .65 ? -1 : Math.random() < .5 ? -1 : 1;
+        f.wz = D * J.rand(.09,.72);
+        f.wx = J.ux(V.W * (.5 + side*J.rand(.22,.39)), f.wz);
+        const layer = J.clamp(J.rand(S.depth[0]-.14,S.depth[1]+.15),.1,.89);
+        f.wy = J.lerp(surf,J.floorY(f.wx,f.wz),layer);
+      } else if (sch && Math.random() < S.school) {
         f.wz = J.clamp(sch.Z + J.rand(-0.12, 0.12) * D, 0.08 * D, 0.92 * D);
         f.wx = sch.x + J.rand(-60, 60) * u;
         f.wy = surf + (J.floorY(f.wx, f.wz) - surf) * J.clamp(sch.yf + J.rand(-0.08, 0.08), S.depth[0], S.depth[1]);
@@ -609,7 +688,7 @@
       let cx = 0, cy = 0, cz = 0, avx = 0, avy = 0, avz = 0, n = 0, sx = 0, sy = 0, sz = 0;
       const R = f.len * 4.5, sep = f.len * 1.15;
       for (const o of L.fish) {
-        if (o === f || o.sp !== f.sp) continue;
+        if (o === f || o.sp !== f.sp || o.solo) continue;
         const dx = o.x - f.x, dy = o.y - f.y, dz = o.Z - f.Z, d = Math.hypot(dx, dy, dz);
         if (d < R) {
           n++; cx += o.x; cy += o.y; cz += o.Z; avx += o.vx; avy += o.vy; avz += o.vz;
@@ -617,7 +696,7 @@
         }
       }
       if (n) {
-        const k = f.soc * (f.att ? 0.2 : 1);
+        const k = f.soc * (f.att ? 0.2 : 1) * (1 - (f.independence || 0));
         ax += (cx / n - f.x) * 0.5 * k + (avx / n - f.vx) * 0.7 * k + sx * 150;
         ay += (cy / n - f.y) * 0.5 * k + (avy / n - f.vy) * 0.7 * k + sy * 150;
         az += (cz / n - f.Z) * 0.3 * k + (avz / n - f.vz) * 0.5 * k + sz * 150;
@@ -692,7 +771,7 @@
     if (S.bottom && f.forage > 0) tPitch = -0.45;
     f.pitch += (tPitch - f.pitch) * Math.min(1, dt * 3);
     const spN = Math.hypot(f.vx, f.vy, f.vz);
-    f.ph += dt * (4.5 + (spN / f.len) * 2.4 + (f.flee > 0 ? 9 : 0) + (f.forage > 0 ? 8 : 0));
+    f.ph += dt * ((f.sp === 'whale' ? 2.1 : 4.5) + (spN / f.len) * 2.4 + (f.flee > 0 ? 9 : 0) + (f.forage > 0 ? 8 : 0));
     f.fin += dt * (3 + (f.rest > 0 || f.att ? 4 : 0));
     f.amp += (0.045 + Math.min(0.11, (spN / f.len) * 0.028) + (f.flee > 0 ? 0.06 : 0) - f.amp) * Math.min(1, dt * 4);
     f.gape = Math.max(0, f.gape - dt);
@@ -1012,7 +1091,25 @@
       g.stroke();
     };
     g.lineCap = 'round'; g.lineJoin = 'round';
-    if (f.sp === 'loach') {
+    if (f.sp === 'whale') {
+      line(1,10,-.76,.064,'#ddf6f3');
+      for (let i=1; i<=9; i++) {
+        for (let j=0; j<6; j++) {
+          const v = j*.24-.32, a = at(i,v), b = at(i+1,v);
+          for (const t of [.07,.53]) {
+            if (i === 7 && j < 4) continue;
+            g.fillStyle = '#c3fff7'; g.beginPath();
+            g.arc(J.lerp(a[0],b[0],t),J.lerp(a[1],b[1],t),s*.009,0,6.283); g.fill();
+          }
+        }
+      }
+      g.strokeStyle = '#102947'; g.lineWidth = s*.009;
+      for (let i=0;i<5;i++) {
+        const x = i*.19, a = at(7,.48), b = at(8,.48), c = at(7,-.56), d = at(8,-.56);
+        g.beginPath(); g.moveTo(J.lerp(a[0],b[0],x),J.lerp(a[1],b[1],x));
+        g.lineTo(J.lerp(c[0],d[0],x),J.lerp(c[1],d[1],x)); g.stroke();
+      }
+    } else if (f.sp === 'loach') {
       g.strokeStyle = '#191931'; g.lineWidth = s*.16;
       for (const i of [2,5,8]) {
         g.beginPath(); g.moveTo(...at(i,1.6)); g.lineTo(...at(i+1,-1.5)); g.stroke();

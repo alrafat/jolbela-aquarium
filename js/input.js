@@ -1,4 +1,4 @@
-/* Jolbela · input: touch, mouse and stylus on the water — ripples, currents, fish, plants, sand, glass, pinch zoom */
+/* AquaZen · input: touch, mouse and stylus on the water — ripples, currents, fish, plants, sand, glass, pinch zoom */
 (function () {
   'use strict';
   const J = window.J;

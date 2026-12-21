@@ -1,4 +1,4 @@
-/* Jolbela · ui: aquarium toolbar and panels */
+/* AquaZen · ui: aquarium toolbar and panels */
 (function () {
   'use strict';
   const J = window.J;
@@ -69,7 +69,7 @@
 
     addEventListener('keydown', (e) => {
       if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text') return;
-      if (e.key === 'Escape') { if (J.mode.still) setStill(false); showPanel(null); setFeed(false); J.mode.glass = false; J.glassMode(false); UI.refresh(); }
+      if (e.key === 'Escape') { J.starlight.set(false); if (J.mode.still) setStill(false); showPanel(null); setFeed(false); J.mode.glass = false; J.glassMode(false); UI.refresh(); }
     });
     UI.refresh();
   };
@@ -121,7 +121,46 @@
     refreshFish();
   }
 
+  function countControl(id, label, single) {
+    const form = $(id), key = id + 'Value';
+    form.innerHTML = '<label for="' + key + '">' + label + '</label>' +
+      '<button type="button" aria-label="Decrease ' + label + '">−</button>' +
+      '<input required type="number" min="0" step="1" inputmode="numeric" id="' + key + '">' +
+      '<button type="button" aria-label="Increase ' + label + '">+</button><button>Set</button>';
+    const [minus, input, plus, apply] = form.elements;
+    const status = document.createElement('div');
+    status.className = 'countStatus';
+    status.setAttribute('aria-live','polite');
+    form.after(status);
+    let current, max;
+    function changed() {
+      minus.disabled = +input.value <= 0;
+      plus.disabled = +input.value >= max;
+      apply.disabled = input.valueAsNumber === current;
+      status.textContent = !input.validity.valid ? 'Enter a whole number from 0 to ' + max + '.' :
+        (!single && max < L.limit ? (L.limit - max) + ' hidden fish stay in reserve.' : '');
+    }
+    minus.onclick = () => { input.stepDown(); changed(); };
+    plus.onclick = () => { input.stepUp(); changed(); };
+    input.oninput = changed;
+    form.onsubmit = e => {
+      e.preventDefault();
+      L.setCount(single ? school : null, input.valueAsNumber);
+      if (single) profile(school, selected);
+      else refreshFish();
+    };
+    return () => {
+      current = single ? members().length : L.fish.length;
+      input.max = max = L.limit - L.stock.length + current;
+      input.value = current;
+      changed();
+    };
+  }
+
+  let totalCount, speciesCount;
   function initFish() {
+    totalCount = countControl('totalCount', 'Visible fish', false);
+    speciesCount = countControl('speciesCount', 'School size', true);
     for (const sp of L.ORDER) {
       const b = document.createElement('button');
       b.dataset.sp = sp;
@@ -195,6 +234,8 @@
   };
 
   function refreshFish() {
+    totalCount();
+    if (panel === 'p-profile') speciesCount();
     const s = J.settings;
     $('fishSize').value = s.fishSize;
     $('proximity').value = s.proximity;
@@ -226,6 +267,16 @@
   }
 
   function act(a) {
+    if (a === 'stars') {
+      showPanel(null);
+      setFeed(false);
+      J.mode.glass = false;
+      J.glassMode(false);
+      J.starlight.set(!J.starlight.active);
+      UI.refresh();
+      return;
+    }
+    if (a !== 'full') J.starlight.set(false);
     if (a === 'fish') {
       J.mode.glass = false; J.glassMode(false); setFeed(false);
     }

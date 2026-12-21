@@ -1,4 +1,4 @@
-/* Jolbela · 3D scene with Three.js: modelled fish, stones, driftwood, plants and a water pass on top.
+/* AquaZen · 3D scene with Three.js: modelled fish, stones, driftwood, plants and a water pass on top.
    World units are CSS pixels. Simulation coords (x right, y down, Z into the tank) map to
    Three.js as (x, -y, -Z); the camera reproduces J.sx / J.sy exactly, so touch tests stay true. */
 (function () {
@@ -8,7 +8,7 @@
   let T, renderer, scene, cam, rt, compScene, compCam, compMat, glowScene, fieldTex, glassTex, fieldBytes;
   let built = null; // per-build objects
   const U = {
-    uTime: { value: 0 }, uCaus: { value: 0.8 }, uCausCol: { value: null }, uCausScale: { value: 270 }, uSurfW: { value: 0 },
+    uTime: { value: 0 }, uStars: { value: 0 }, uCaus: { value: 0.8 }, uCausCol: { value: null }, uCausScale: { value: 270 }, uSurfW: { value: 0 },
     uSunDir: { value: null }, uSunCol: { value: null }, uAmb: { value: null }, uFogCol: { value: null }, uFogNear: { value: 0 }, uFogFar: { value: 1 }, uFogMax: { value: 0.6 },
   };
 
@@ -84,7 +84,7 @@ float causticF(vec2 uv, float time){
   c /= 4.0; c = 1.17 - pow(c, 1.4);
   return pow(abs(c), 8.0);
 }`;
-  const UNI = `uniform float uTime, uCaus, uCausScale, uSurfW, uFogNear, uFogFar, uFogMax; uniform vec3 uCausCol, uSunDir, uSunCol, uAmb, uFogCol;`;
+  const UNI = `uniform float uTime, uStars, uCaus, uCausScale, uSurfW, uFogNear, uFogFar, uFogMax; uniform vec3 uCausCol, uSunDir, uSunCol, uAmb, uFogCol;`;
   const causTerm = (wp, up) => `causticF(vec2(${wp}.x, ${wp}.z) / uCausScale, uTime * 0.32 + 23.0) * uCaus * smoothstep(-0.25, 0.9, ${up}) * step(${wp}.y, uSurfW)`;
 
   // inject world-space caustics (and optional fish swimming) into a built-in material
@@ -130,7 +130,7 @@ float causticF(vec2 uv, float time){
   #include <fog_vertex>`);
       fs = fs.replace('#include <common>', '#include <common>\n' + UNI + '\nvarying vec3 vCW; varying float vCUp;\n' + CAUSTIC_FN + (opts.fish ? '\nvarying vec3 vTint; varying float vFin;' : ''));
       if (opts.fish) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vTint; if (vFin < -0.5) diffuseColor.rgb = vec3(0.008, 0.013, 0.022);');
-      fs = fs.replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * uCausCol * ${causTerm('vCW', 'vCUp')} * 0.85;\n` + (opts.fish ? 'float rimF = pow(1.0 - abs(dot(normal, geometryViewDir)), 3.0); outgoingLight += vec3(0.035, 0.09, 0.1) * rimF * step(vFin, 0.5); outgoingLight = outgoingLight / (0.86 + 0.33 * outgoingLight);\n' : '') + '#include <opaque_fragment>');
+      fs = fs.replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * uCausCol * ${causTerm('vCW', 'vCUp')} * 0.85;\n` + (opts.fish ? 'float rimF = pow(1.0 - abs(dot(normal, geometryViewDir)), 3.0); outgoingLight += vec3(0.035, 0.09, 0.1) * rimF * step(vFin, 0.5); outgoingLight = outgoingLight / (0.86 + 0.33 * outgoingLight); outgoingLight += uStars * (diffuseColor.rgb * 1.05 + vec3(0.07,0.32,0.47) * rimF);\n' : '') + '#include <opaque_fragment>');
       if (opts.iris) {
         sh.uniforms.uIris = { value: new T.Vector3(...opts.iris).multiplyScalar(1 / 255) };
         fs = 'uniform vec3 uIris;\n' + fs.replace('#include <opaque_fragment>', `
@@ -247,11 +247,11 @@ void main(){
   }
   function sandTex() {
     return canvasTex(512, 512, (g, w, h) => {
-      g.fillStyle = '#8f7a5a'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#e9dfbd'; g.fillRect(0, 0, w, h);
       const img = g.getImageData(0, 0, w, h), d = img.data, R = J.seeded(5);
       for (let i = 0; i < w * h; i++) {
-        const k = 0.72 + R() * 0.5 + (R() < 0.04 ? -0.3 : 0), o = i * 4;
-        d[o] = 150 * k; d[o + 1] = 128 * k; d[o + 2] = 96 * k;
+        const k = 0.82 + R() * 0.34 + (R() < 0.04 ? -0.22 : 0), o = i * 4;
+        d[o] = 233 * k; d[o + 1] = 219 * k; d[o + 2] = 177 * k;
       }
       g.putImageData(img, 0, 0);
       for (let i = 0; i < 260; i++) {
@@ -329,6 +329,29 @@ void main(){
         if (!emissive) band(0.02, 0.55, -0.99, -0.03, 'rgba(235,16,37,1)');
         const gr = g.createLinearGradient(0.12 * w, 0, 0.9 * w, 0); gr.addColorStop(0, 'rgba(40,160,255,0.2)'); gr.addColorStop(0.3, emissive ? 'rgb(60,170,255)' : 'rgb(4,140,255)'); gr.addColorStop(1, emissive ? 'rgb(30,110,220)' : 'rgb(4,128,255)');
         poly([[0.09, -0.04], [0.88, 0.02], [0.9, 0.36], [0.09, 0.32]], gr);
+      } else if (sp === 'whale') {
+        if (!emissive) {
+          band(0,1,-1,-.39,'#ddf4f2');
+          band(.946,1,-.12,-.062,'#0b1933');
+          for (let i=0; i<5; i++) {
+            const x = .692 + i*.027;
+            poly([[x,.35],[x+.008,.31],[x-.005,-.25],[x+.004,-.43],[x-.014,-.28]],'#10253e');
+          }
+        }
+        for (let k=0;k<8;k++) {
+          const x = .065 + .087*k;
+          band(x,x+.006,-.34,.99,emissive ? '#173453' : '#87c4ca91');
+        }
+        for (const side of [0,1]) for (let j=0;j<8;j++) {
+          for (let x=.023; x<.99; x+=.034) {
+            if (x>.68 && x<.821 && j<4) continue;
+            const d = -.274 + .173*j + .07*R();
+            g.fillStyle = emissive ? '#43cfed' : '#dbfffa';
+            g.beginPath();
+            g.ellipse((x+R()*.013)*w,sideY(d,side),2.7+R()*2.7,2.5+R()*2,0,0,6.283); g.fill();
+          }
+        }
+        return;
       } else if (emissive) {
         return;
       } else if (sp === 'angel') {
@@ -410,7 +433,7 @@ void main(){
   // ---------- fish model ----------
   const prof = (arr, t) => { const f = J.clamp(t, 0, 1) * 10, i = Math.min(9, Math.floor(f)), k = f - i; return arr[i] * (1 - k) + arr[i + 1] * k; };
   function fishModel(sp, S) {
-    const thick = (t) => S.thick * (0.28 + 0.72 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.94)), 0.7));
+    const thick = (t) => sp === 'whale' ? prof([.028,.035,.047,.069,.092,.116,.135,.144,.148,.143,.107],t) : S.thick * (0.28 + 0.72 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.06 + t * 0.94)), 0.7));
     const N = 30, M = 20, pos = [], uv = [], idx = [], fin = [], fw = [];
     for (let i = 0; i <= N; i++) {
       const t = i / N, x = t - 0.5, ht = prof(S.top, t), hb = prof(S.bot, t), tk = thick(t);
@@ -426,7 +449,7 @@ void main(){
     const radius = S.eye * 0.83;
     const eye = new T.SphereGeometry(radius, 16, 10); eye.scale(1, 1, 0.46);
     for (const side of [-1, 1]) {
-      const t = 0.87, base = pos.length / 3, P = eye.attributes.position;
+      const t = sp === 'whale' ? .937 : .87, base = pos.length / 3, P = eye.attributes.position;
       for (let i = 0; i < P.count; i++) { pos.push(P.getX(i) + t - 0.5, P.getY(i) + prof(S.top, t) * 0.22, P.getZ(i) + side * thick(t) * 0.98); uv.push(0.5 + side * P.getX(i) / (2 * radius), 0.5 + P.getY(i) / (2 * radius)); fin.push(-1); fw.push(0); }
       for (let i = 0; i < eye.index.count; i++) idx.push(eye.index.getX(i) + base);
     }
@@ -449,6 +472,10 @@ void main(){
     };
     const plain = (al) => (q, v) => [fc0[0], fc0[1], fc0[2], al * (1 - q * 0.45)];
     // Folded silk fins, with a cobalt root, magenta membrane and pale rim.
+    const sharkFin = (q,v) => {
+      const spot = q > .12 && Math.cos(v*57) + Math.sin(q*24) > 1.57;
+      return spot ? [.66,.94,.98,1] : [.064,.18+.12*q,.32+.11*q,1];
+    };
     const silk = (q, v) => {
       const fold = .5 + .5 * Math.cos(v * 64 + q * 3);
       if (q > .96) return [.47, .93, 1, .8];
@@ -464,9 +491,12 @@ void main(){
         if (sp === 'betta') {
           const angle = yv * 1.48, flute = Math.cos(v * 64);
           outer.push([-.48 - L * Math.cos(angle) * (1 + .055 * flute), spread * Math.sin(angle), .054 * flute]);
+        } else if (sp === 'whale') {
+          const reach = .34 + .66*Math.pow(Math.abs(yv),1.75);
+          outer.push([-.5 - L*reach*(yv < 0 ? .8 : 1), yv*spread*(yv < 0 ? .76 : 1), 0]);
         } else outer.push([-0.5 - depth, yv * spread, 0.005 * Math.sin(v * 32)]);
       }
-      let colour = plain(sp === 'neon' || sp === 'rummy' || sp === 'cory' ? 0.42 : 0.62);
+      let colour = sp === 'whale' ? sharkFin : plain(sp === 'neon' || sp === 'rummy' || sp === 'cory' ? 0.42 : 0.62);
       if (sp === 'rummy') colour = (q, v) => { const a = Math.abs(1 - 2 * v); const blk = (a < 0.18 && q > 0.15) || (a > 0.55 && a < 0.8 && q > 0.35); return blk ? [0.05, 0.05, 0.06, 0.85] : [0.95, 0.95, 0.95, 0.55 * (1 - q * 0.3)]; };
       if (sp === 'guppy') colour = (q, v) => {
         const spots = q > 0.24 && q < 0.95 && Math.sin(v * 48 + q * 9) > 0.5;
@@ -483,7 +513,10 @@ void main(){
         const v = k / (K - 1), t = t0 + (t1 - t0) * v, y = (sign > 0 ? prof(S.top, t) : -prof(S.bot, t)) * 0.92;
         base.push([t - 0.5, y, 0]);
         const hh = hgt * (v < 0.25 ? 0.4 + (v / 0.25) * 0.6 : 1 - (v - 0.25) * 0.55);
-        if (sp === 'angel') {
+        if (sp === 'whale') {
+          const rise = Math.pow(Math.sin(Math.PI*v),1.24);
+          outer.push([t-.5-hgt*rise*.85, y+sign*hgt*rise,0]);
+        } else if (sp === 'angel') {
           const sail = Math.pow(Math.sin(Math.PI * Math.pow(v, .67)), 1.8);
           outer.push([t - .5 - .32*sail, y + sign*hgt*sail, .025*sail]);
         } else if (sp === 'betta') {
@@ -494,7 +527,7 @@ void main(){
       }
       strip(base, outer, type, colour, S.spread ? 7 : 2);
     };
-    let dCol = plain(0.5);
+    let dCol = sp === 'whale' ? sharkFin : plain(0.5);
     if (sp === 'betta') dCol = silk;
     if (sp === 'angel') dCol = q => [1, .72 + q*.26, .37 + q*.58, .8 - .35*q];
     if (sp === 'discus') dCol = q => q > .82 ? [.04,.86,.95,.93] : [.98,.19,.09,.74];
@@ -505,8 +538,14 @@ void main(){
     ridge(S.dorsal[0], S.dorsal[1], S.dorsal[2], 1, 2, dCol);
     ridge(S.anal[0], S.anal[1], S.anal[2], -1, 2, sp === 'neon' ? plain(0.35) : dCol);
     if (sp === 'neon' || sp === 'ember' || sp === 'rummy' || sp === 'cory') ridge(0.2, 0.14, 0.035, 1, 2, plain(0.4));
+    if (sp === 'whale') ridge(.256,.14,.064,1,2,sharkFin);
     // pectorals
     for (const side of [-1, 1]) {
+      if (sp === 'whale') {
+        strip([[.21,-.012,.13*side],[.15,-.04,.135*side],[.063,-.048,.115*side]],
+          [[.14,-.046,.227*side],[-.093,-.13,.324*side],[.04,-.061,.15*side]],side>0?3:4,sharkFin,6);
+        continue;
+      }
       const t = 0.74, x = t - 0.5, y = -prof(S.bot, t) * 0.35, z = side * S.thick * 0.85, L = 0.11 * (sp === 'cory' ? 1.6 : 1);
       const base = [[x + 0.02, y + 0.01, z], [x, y, z], [x - 0.02, y - 0.01, z]];
       const outer = [[x - L * 0.6, y - 0.01, z + side * L * 0.55], [x - L, y - 0.03, z + side * L * 0.7], [x - L * 0.75, y - 0.05, z + side * L * 0.45]];
@@ -644,7 +683,7 @@ void main(){
       S3.ok = true;
       return true;
     } catch (e) {
-      console.warn('Jolbela: Three.js could not start', e);
+      console.warn('AquaZen: Three.js could not start', e);
       S3.ok = false; return false;
     }
   };
@@ -702,19 +741,21 @@ void main(){
     }
     // sand
     {
-      const nx = 120, nz = 50, pos = [], uvs = [], idx = [], sandLight = [];
+      const nx = 150, nz = 100, pos = [], uvs = [], idx = [], sandLight = [];
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
-        const Z = -8 + (j / nz) * (D + 14), x = J.lerp(xl, xr, i / nx), y = J.floorY(x, Z) + 2 * (noise3(x * 0.03, Z * 0.03, 1) - 0.5);
+        const Z = -8 + (j / nz) * (D + 14), x = J.lerp(xl, xr, i / nx), y = J.floorY(x, Z);
+        const wave = J.sandWave(x, Z);
+        const relief = (Math.sin(wave) + .26*Math.sin(wave*2)) * u * 1.18;
         // Bake contact shadows into the sand mesh once at build time.
-        let shade = 1;
+        let shade = 1 - .115*Math.cos(wave) - .055*Math.cos(wave*2);
         for (const rock of Wd.rocks) {
           const d = Math.hypot((x - rock.x) * 0.78, Z - rock.Z) / rock.r;
           shade *= 0.18 + 0.82 * J.sstep(0.6, 1.85, d);
         }
         const edge = Math.abs(J.sx(x, Z) / W - 0.5) * 2;
-        shade *= (1 - 0.72 * J.sstep(0.25, 1.05, edge)) * (1 - 0.62 * Z / D);
-        sandLight.push(shade, shade * 1.04, shade * 1.13);
-        pos.push(x, -y, -Z); uvs.push(x / (220 * u), Z / (220 * u));
+        shade *= (1 - 0.65 * J.sstep(0.25, 1.05, edge)) * (1 - 0.34 * Z / D);
+        sandLight.push(shade*(1.1-.45*Z/D), shade*1.19, shade*(1.28+.48*Z/D));
+        pos.push(x, -y+relief, -Z); uvs.push(x / (220 * u), Z / (220 * u));
       }
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
@@ -869,7 +910,8 @@ void main(){
       const aWave = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), aTint = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       const tints = sp === 'guppy' ? [[1, 0.45, 0.18], [0.35, 0.6, 1], [1, 0.25, 0.32], [1, 0.86, 0.25], [0.65, 0.35, 1]] : null;
       for (const g of [model.body, model.fins]) { g.setAttribute('aWave', aWave); g.setAttribute('aTint', aTint); }
-      const bodyMat = patch(new T.MeshPhongMaterial({ map: fishTex(sp, S, false), emissiveMap: sp === 'neon' ? fishTex(sp, S, true) : null, emissive: sp === 'neon' ? 0xffffff : 0x000000, emissiveIntensity: sp === 'neon' ? 0.55 : 0, shininess: 52, specular: 0x64696f }), { fish: true, iris: S.cols.iris });
+      const luminous = sp === 'neon' || sp === 'whale';
+      const bodyMat = patch(new T.MeshPhongMaterial({ map: fishTex(sp, S, false), emissiveMap: luminous ? fishTex(sp, S, true) : null, emissive: luminous ? 0xffffff : 0x000000, emissiveIntensity: luminous ? 0.55 : 0, shininess: 52, specular: sp === 'whale' ? 0x263748 : 0x64696f }), { fish: true, iris: S.cols.iris });
       const finMat = patch(new T.MeshPhongMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false, shininess: 30, specular: 0x333333 }), { fish: true });
       const body = new T.InstancedMesh(model.body, bodyMat, n), fins = new T.InstancedMesh(model.fins, finMat, n);
       body.frustumCulled = fins.frustumCulled = false; fins.renderOrder = 2;
@@ -1032,6 +1074,7 @@ void main(){
     const V = J.view, L = J.life, Wd = J.world, env = J.env, t = o.t, u = V.u, set = J.settings;
     U.uTime.value = t;
     const surfW = -J.surfY(); U.uSurfW.value = surfW;
+    U.uStars.value = J.starlight.active ? 1 : 0;
     U.uCaus.value = env.caus * o.caus * 0.9; U.uCausCol.value.set(env.causCol[0], env.causCol[1], env.causCol[2]);
     // haze grows with depth and murk; blackwater turns it tea-coloured
     const clar = set.clarity, black = set.blackwater || 0;

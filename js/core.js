@@ -1,4 +1,4 @@
-/* জলবেলা — Jolbela · core: namespace, helpers, settings, moods, projection */
+/* AquaZen · core: namespace, helpers, settings, moods, projection */
 (function () {
   'use strict';
   const J = (window.J = {});
@@ -26,7 +26,7 @@
   J.coarse = !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
 
   // ---------- settings (persisted when storage exists) ----------
-  const KEY = 'jolbela.v1';
+  const KEY = 'aquazen.v1';
   const defaults = {
     mood: 'afternoon', autoMood: false, soundOn: false, volume: 0.6, haptics: true,
     quality: J.coarse ? 'balanced' : 'high', name: '', trust: 0.2,
@@ -35,7 +35,7 @@
     population: 'lively', plants: 'natural', food: 'flakes', blackwater: 0, brightness: 1, drift: false, ambience: 0.8, effects: 0.8,
   };
   let saved = {};
-  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  try { saved = JSON.parse(localStorage.getItem(KEY) || localStorage.getItem('jolbela.v1') || '{}') || {}; } catch (e) { saved = {}; }
   try { const hot = window.claude && window.claude.hot && window.claude.hot.data; if (hot && hot.settings) saved = Object.assign(saved, hot.settings); } catch (e) {}
   J.settings = Object.assign({}, defaults, saved);
   J.save = () => {

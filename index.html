@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>জলবেলা — Jolbela</title>
+<title>AquaZen</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<meta name="claude:search" content="Jolbela is a calm, interactive digital aquarium you can touch. Neon tetras, harlequin rasboras, corydoras, cherry shrimp, nerite snails and a golden honey gourami live among driftwood, stones and swaying plants, and the water ripples and swirls under your finger. You can feed the fish, change the water, wipe the glass, switch between morning, golden hour, monsoon rain and moonlit night, and sit in a quiet stillness mode. A relaxing virtual fish tank and nature aquarium screensaver.">
+<meta name="description" content="AquaZen is a calm, interactive digital aquarium you can touch. A spotted whale shark, neon tetras, harlequin rasboras, corydoras, cherry shrimp, nerite snails and a golden honey gourami live among driftwood, stones and swaying plants, and the water ripples and swirls under your finger. You can feed the fish, change the water, wipe the glass, switch between morning, golden hour, monsoon rain and moonlit night, and sit in a quiet stillness mode. A relaxing virtual fish tank and nature aquarium screensaver.">
 <meta name="theme-color" content="#0b1e1e">
 <style>
 :root{color-scheme:dark;--ink:#eef4ef;--muted:rgba(238,244,239,.66);--glass:rgba(16,34,33,.42);--line:rgba(255,255,255,.14);--accent:#94f3d9;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
@@ -129,15 +129,36 @@ body.still #fishLabels{display:none}
   #p-profile .bio{margin:4px 0}
   #portrait{width:25%}
 }
+form.count{display:flex;align-items:center;gap:5px;margin:12px 0;flex-wrap:wrap}
+.count label{flex:auto;font-size:13px}
+.count input,.count button{box-sizing:border-box;border:1px solid var(--line);background:#ffffff0b;color:var(--ink);font:inherit;height:36px;min-width:34px;border-radius:12px;text-align:center}
+.count input{width:46px;font-size:16px;appearance:textfield;-moz-appearance:textfield}
+.count input::-webkit-inner-spin-button{appearance:none}
+.count button:last-child{color:#063031;background:var(--accent);padding:0 12px;font-size:14px;font-weight:600}
+.count button:disabled{opacity:.48;cursor:default}
+.countStatus{font-size:12px;color:var(--muted);margin:-6px 0 10px}
+.countStatus:empty{display:none}
+#stars{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;z-index:1}
+#header [data-a=stars]{color:#b0fff0;box-shadow:0 0 22px #44f8ff3d;border-color:#bafff28c}
+#header [data-a=stars][aria-pressed=true]{background:var(--accent);color:#093b49}
+#starHint{position:fixed;top:calc(64px + var(--st));left:50%;transform:translateX(-50%);color:#e2fffc;padding:7px 13px;background:#02122b99;border-radius:24px;pointer-events:none;font-size:13px;white-space:nowrap;z-index:4}
+@media(max-height:550px){#starHint{top:auto;bottom:calc(8px + var(--sb))}}
+#view{transition:filter .8s}
+.starlight #view{filter:brightness(.82) saturate(1.4) hue-rotate(14deg)}
+.starlight #bar{visibility:hidden}
+@media(max-width:359px){#header{gap:5px}.brand svg{width:26px}.brand{font-size:22px}}
 </style>
 </head>
 <body>
 <div id="stage" aria-label="Aquarium. Touch the water."><canvas id="view"></canvas></div>
+<canvas id="stars" hidden aria-label="Draw a glowing path for the fish"></canvas>
+<div id="starHint" role="status" hidden>Draw a path · Tap for another shape</div>
 <header id="header">
   <div class="brand"><svg viewBox="0 0 48 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
     <path d="M3 9c13 0 17 24 40 6C23-5 15 27 3 23c4-4 4-10 0-14Z"/>
     <path d="M14 28q7-4 15 0t15-2M16 10Q21 3 30 3"/><circle cx="34" cy="13" r="1.8" fill="currentColor" stroke="none"/>
-  </svg>Jolbela</div>
+  </svg>AquaZen</div>
+  <button data-a="stars" aria-label="Starlight" aria-pressed="false" title="Starlight · Draw with your fish"><svg class="ic" viewBox="0 0 24 24"><path d="M10 3Q11 12 19 13Q11 14 10 22Q9 14 1 13Q9 12 10 3Z"/><path d="M19 1V8M15.5 4.5H22.5M19 17v5M16.5 19.5h5"/></svg></button>
   <button data-a="still" aria-label="Stillness" title="Hide controls"><svg class="ic" viewBox="0 0 24 24"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button data-a="full" aria-label="Fullscreen" title="Fullscreen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 </header>
@@ -154,6 +175,7 @@ body.still #fishLabels{display:none}
 
 <section class="panel" id="p-fish" aria-label="Fish">
   <h2>My fish <button id="allFish">Show all</button></h2>
+  <form class="count" id="totalCount"></form>
   <div class="row"><label for="fishSize">Fish size</label><input id="fishSize" type="range" min="1" max="3" step="0.1"><output for="fishSize" id="sizeValue"></output></div>
   <div class="row"><label for="proximity">Closeness</label><input id="proximity" type="range" min="0" max="1" step="0.05"><output for="proximity" id="nearValue"></output></div>
   <div id="species" role="group" aria-label="Manage species"></div>
@@ -169,6 +191,7 @@ body.still #fishLabels{display:none}
   <dl><dt>Native range</dt><dd id="origin"></dd><dt>Adult length</dt><dd id="adult"></dd><dt>Swims in</dt><dd id="zone"></dd></dl>
   <p id="habits"></p>
   <div class="actions"><strong id="fishCount" aria-live="polite"></strong><button id="addFish">+ Add fish</button></div>
+  <form class="count" id="speciesCount"></form>
   <div id="individual">
     <select id="roster" aria-label="Choose an individual fish"></select>
     <label for="name">Nickname</label>
@@ -239,6 +262,7 @@ body.still #fishLabels{display:none}
 <script src="js/life.js"></script>
 <script src="js/render.js"></script>
 <script src="js/scene3d.js"></script>
+<script src="js/starlight.js"></script>
 <script src="js/input.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
