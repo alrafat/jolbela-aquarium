@@ -27,11 +27,13 @@
     J.field.resize(W, H); J.flow.resize(W, H);
     J.world.build();
     J.life.populate();
+    J.habitat.build();
     glass = J.makeCanvas(Math.ceil(W / 3), Math.ceil(H / 3)); glassG = glass.getContext('2d'); glassVer++;
     glow = J.makeCanvas(Math.ceil(W / 2), Math.ceil(H / 2)); glowG = glow.getContext('2d');
     if (J.three3d) J.s3d.build(); else J.render.resize(Math.round(W * J.rs), Math.round(H * J.rs));
     wc.drainX = W * 0.86; wc.fillX = W * 0.13;
     J.zoom.z = 1; J.zoom.x = W / 2; J.zoom.y = H / 2;
+    if (J.sizeKey) J.ui.rebuilt();
     J.sizeKey = W + 'x' + H;
   }
   J.rebuild = rebuild;
@@ -199,7 +201,7 @@
     g.globalCompositeOperation = 'source-over';
     L.drawShadows(g);
     list.length = 0;
-    for (const a of [Wd.sprites, Wd.vallis, Wd.clumps, Wd.tufts, Wd.floaters, L.fish, L.shrimp, L.snails, L.bubbles, L.food, L.parts]) for (const o of a) list.push(o);
+    for (const a of [Wd.sprites, Wd.vallis, Wd.clumps, Wd.tufts, Wd.floaters, J.habitat.objects, L.fish, L.shrimp, L.snails, L.bubbles, L.food, L.parts]) for (const o of a) list.push(o);
     list.sort((a, b) => key(b) - key(a));
     for (const o of list) {
       switch (o.kind) {
@@ -208,6 +210,7 @@
         case 'clump': Wd.drawClump(g, o, t); break;
         case 'tuft': Wd.drawTuft(g, o, t); break;
         case 'floater': Wd.drawFloater(g, o, t); break;
+        case 'worm': case 'outlet': case 'stone': case 'flea': J.habitat.draw(g, o); break;
         case 'fish': L.drawFish(g, o, t); break;
         case 'shrimp': L.drawShrimp(g, o, t); break;
         case 'snail': L.drawSnail(g, o, t); break;
@@ -225,13 +228,10 @@
   function nameTag() {
     const f = J.life.touched || J.life.companion;
     const time = f && (J.life.touched ? f.visit : f.nameT);
-    const name = f && ((f.companion && J.settings.name) || (J.life.touched && J.life.names[f.sp]));
-    if (!name || time <= 0 || J.mode.still) { tag.style.opacity = '0'; return; }
-    if (tag.textContent !== name) tag.textContent = name;
-    const z = J.zoom, s = J.life.toScreen(f);
-    const x = J.clamp(z.x + (s.x - z.x) * z.z, 96, J.view.W - 96);
-    const y = z.y + (s.y - z.y - f.len * J.pz(f.Z) * 0.45) * z.z - 10;
-    tag.style.transform = 'translate(' + x + 'px,' + Math.max(36, y) + 'px) translate(-50%,-100%)';
+    tag.hidden = !f || !(time > 0) || J.mode.still || (!J.life.touched && !f.record.name);
+    if (tag.hidden) return;
+    const label = J.life.label(f);
+    if (tag.textContent !== label) tag.textContent = label;
     tag.style.opacity = String(Math.min(1, time));
   }
 

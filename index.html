@@ -94,6 +94,27 @@ input[type=text]{width:100%;font:inherit;font-size:16px;color:var(--ink);backgro
 @keyframes dot{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
 body.still #header,body.still #header button,body.still #bar,body.still .panel{visibility:hidden;opacity:0;pointer-events:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}
+#species small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+#p-profile{font-size:13px}
+#p-profile .actions{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.actions button{background:#ffffff09;color:var(--accent);border-radius:14px;padding:9px 12px;border:1px solid var(--line);min-height:40px}
+.actions button:hover{background:#ffffff18}
+.actions button:disabled{opacity:.5;cursor:default}
+#p-profile #addFish{background:var(--accent);color:#062428;font-weight:600}
+#p-profile #removeFish{color:#ffb9a9}
+#p-profile .bio{display:flex;align-items:center;margin:12px 0;gap:12px}
+#portrait{width:38%;flex:none;background:radial-gradient(ellipse,#11657888,transparent 72%)}
+#fishTitle{line-height:1.15;margin:0 0 4px}
+#latin,#habits,#p-profile dt{color:#bad3d2}
+#p-profile dl{display:grid;grid-template-columns:auto 1fr;gap:5px 12px}
+#p-profile dd{margin:0;text-align:right}
+#habits{border-bottom:1px solid var(--line);padding-bottom:13px;line-height:1.5}
+#roster{width:100%;border:1px solid var(--line);border-radius:12px;padding:10px;font:inherit;font-size:16px;background:#12323c;color:var(--ink);margin:10px 0}
+#name{margin:4px 0 14px}
+#nameTag:not([hidden]){pointer-events:auto;padding:12px 16px;max-width:min(280px,90vw);left:50%;top:auto;bottom:calc(100px + var(--sb));transform:translateX(-50%);font-size:14px;color:var(--accent);z-index:4}
+#nameTag::after{content:'  ·  Details  ›';color:var(--ink)}
+body:has(.panel.open) #nameTag{display:none}
+@media(min-width:761px){#p-profile{left:calc(50% - 350px);transform:none}}
 </style>
 </head>
 <body>
@@ -106,7 +127,7 @@ body.still #header,body.still #header button,body.still #bar,body.still .panel{v
   <button data-a="still" aria-label="Stillness" title="Hide controls"><svg class="ic" viewBox="0 0 24 24"><path d="M2 12Q12 -2 22 12Q12 26 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button data-a="full" aria-label="Fullscreen" title="Fullscreen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
 </header>
-<div id="nameTag" aria-hidden="true"></div>
+<button id="nameTag" hidden></button>
 <div id="bar" role="toolbar" aria-label="Aquarium controls">
   <button data-a="fish" aria-label="Fish" title="Choose fish"><svg class="ic" viewBox="0 0 24 24"><path d="M6 12Q15 1 22 12Q15 23 6 12L2 16V8Z"/><path d="M16 7.4q-3.5 4.6 0 9.2"/><circle cx="18" cy="11.5" r=".7" fill="currentColor"/></svg><span>Fish</span></button>
   <button data-a="feed" aria-label="Feed" title="Feed"><svg class="ic" viewBox="0 0 24 24"><path d="M7 5l1.6 1.6L7 8.2 5.4 6.6zM12.5 9l1.6 1.6-1.6 1.6-1.6-1.6zM17 4l1.6 1.6L17 7.2l-1.6-1.6zM9.5 14l1.6 1.6-1.6 1.6-1.6-1.6z"/><path d="M3.5 20.5c2-1.2 3.5-1.2 5.5 0s3.5 1.2 5.5 0 3.5-1.2 5.5 0"/></svg><span>Feed</span></button>
@@ -121,8 +142,25 @@ body.still #header,body.still #header button,body.still #bar,body.still .panel{v
   <h2>My fish <button id="allFish">Show all</button></h2>
   <div class="row"><label for="fishSize">Fish size</label><input id="fishSize" type="range" min="1" max="3" step="0.1"><output for="fishSize" id="sizeValue"></output></div>
   <div class="row"><label for="proximity">Closeness</label><input id="proximity" type="range" min="0" max="1" step="0.05"><output for="proximity" id="nearValue"></output></div>
-  <div id="species" role="group" aria-label="Visible species"></div>
-  <p class="hint">Tap a fish to bring it closer. Move slowly to guide it along the glass.</p>
+  <div id="species" role="group" aria-label="Manage species"></div>
+  <p class="hint">Choose a species to add, name or remove fish. Tap a swimming fish to see its details.</p>
+</section>
+
+<section class="panel" id="p-profile" aria-label="Fish details">
+  <div class="actions"><button id="backFish">‹ My fish</button><button id="visibleFish"></button></div>
+  <div class="bio">
+    <canvas id="portrait" width="432" height="264"></canvas>
+    <div><h2 id="fishTitle"></h2><i id="latin"></i></div>
+  </div>
+  <dl><dt>Native range</dt><dd id="origin"></dd><dt>Adult length</dt><dd id="adult"></dd><dt>Swims in</dt><dd id="zone"></dd></dl>
+  <p id="habits"></p>
+  <div class="actions"><strong id="fishCount" aria-live="polite"></strong><button id="addFish">+ Add fish</button></div>
+  <div id="individual">
+    <select id="roster" aria-label="Choose an individual fish"></select>
+    <label for="name">Nickname</label>
+    <input type="text" id="name" maxlength="24" autocomplete="off" placeholder="Give this fish a name">
+    <div class="actions"><button id="findFish">Find in tank</button><button id="removeFish">Remove</button></div>
+  </div>
 </section>
 
 <section class="panel" id="p-sound" aria-label="Sound">
@@ -142,6 +180,7 @@ body.still #header,body.still #header button,body.still #bar,body.still .panel{v
 
 <section class="panel" id="p-water" aria-label="Water">
   <h2>Water</h2>
+  <p class="hint" style="margin-bottom:12px">Tap the filter on the upper left or the air stone on the sand for a burst of bubbles. Brush leaves to move them.</p>
   <div class="seg" style="margin-bottom:12px"><button data-pct="0.15">15%</button><button data-pct="0.25">25%</button><button data-pct="0.4">40%</button></div>
   <div class="wl">
     <div class="lvl"><span>Level</span><input type="range" id="level" min="0.55" max="1" step="0.005" aria-label="Water level"></div>
@@ -168,12 +207,10 @@ body.still #header,body.still #header button,body.still #bar,body.still .panel{v
   <div class="seg" id="quality"><button data-q="balanced">Balanced</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div>
   <div class="row" style="margin-top:14px"><label>Fish</label></div>
   <div class="seg" id="pop"><button data-p="calm">Calm</button><button data-p="lively">Lively</button><button data-p="busy">Busy</button></div>
+  <p class="hint">Population presets keep named fish and fish you added.</p>
   <div class="row" style="margin-top:14px"><label>Plants</label></div>
   <div class="seg" id="plants"><button data-pl="sparse">Sparse</button><button data-pl="natural">Natural</button><button data-pl="lush">Lush</button></div>
   <div class="row" style="margin-top:14px"><label for="drift">Gentle camera drift</label><button class="switch" id="drift" role="switch" aria-checked="false"></button></div>
-  <div class="row" style="margin-top:16px"><label for="name">Name your golden gourami</label></div>
-  <input type="text" id="name" maxlength="24" autocomplete="off" placeholder="A name of your choosing">
-  <p class="hint">It has a small pale mark behind its eye.</p>
 </section>
 
 <div id="corner" aria-label="Show controls"><i></i></div>
@@ -183,6 +220,7 @@ body.still #header,body.still #header button,body.still #bar,body.still .panel{v
 <script src="js/water.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/world.js"></script>
+<script src="js/habitat.js"></script>
 <script src="js/life.js"></script>
 <script src="js/render.js"></script>
 <script src="js/scene3d.js"></script>

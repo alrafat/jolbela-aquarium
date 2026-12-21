@@ -91,6 +91,7 @@
   // World: x right, y down (CSS px), Z depth in px (0 = front glass, D = back glass).
   const V = (J.view = { W: 1, H: 1, cx: 0, cy: 0, D: 1, k: 0.4, surf0: 0, floor: 0, slope: 0, u: 1, level: 1, portrait: false });
   J.layout = (W, H) => {
+    V.eye = 0;
     V.W = W; V.H = H; V.portrait = H > W * 1.15;
     V.cx = W * 0.5; V.cy = H * (V.portrait ? 0.4 : 0.42);
     V.k = V.portrait ? 0.32 : 0.42;
@@ -102,9 +103,9 @@
   };
   // true perspective: the eye sits camDist in front of the glass (matches the Three.js camera)
   J.pz = (Z) => V.camDist / (V.camDist + Z);
-  J.sx = (x, Z) => V.cx + (x - V.cx) * J.pz(Z);
+  J.sx = (x, Z) => V.cx + V.eye + (x - V.cx - V.eye) * J.pz(Z);
   J.sy = (y, Z) => V.cy + (y - V.cy) * J.pz(Z);
-  J.ux = (sx, Z) => V.cx + (sx - V.cx) / J.pz(Z);
+  J.ux = (sx, Z) => V.cx + V.eye + (sx - V.cx - V.eye) / J.pz(Z);
   J.uy = (sy, Z) => V.cy + (sy - V.cy) / J.pz(Z);
   J.floorY = (x, Z) => V.floor - (Z / V.D) * V.slope + Math.sin(x * 0.011 + Z * 0.02) * 3 + Math.sin(x * 0.031 - 1) * 1.5;
   J.surfY = () => V.floor - (V.floor - V.surf0) * V.level;

@@ -9,7 +9,12 @@
   const toScene = (cx, cy) => { const z = J.zoom; return { x: z.x + (cx - z.x) / z.z, y: z.y + (cy - z.y) / z.z }; };
   const haptic = (ms) => { if (J.settings.haptics) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 
+  let look = 0;
   I.init = (stage) => {
+    const track = e => { look = J.clamp(e.clientX / J.view.W * 2 - 1, -1, 1); };
+    stage.addEventListener('pointermove', track);
+    stage.addEventListener('pointerdown', track);
+    stage.addEventListener('pointerleave', () => { look = 0; });
     stage.addEventListener('pointerdown', down, { passive: false });
     stage.addEventListener('pointermove', move, { passive: false });
     stage.addEventListener('pointerup', up);
@@ -99,6 +104,12 @@
 
   // called every frame: track how long the finger has rested
   I.frame = (dt) => {
+    if (J.three3d && !J.reducedMotion) {
+      const V = J.view;
+      const drift = J.settings.drift ? 0.44 * Math.sin(J.time * 0.23) : 0;
+      const target = (drift + (J.mode.still ? 0 : look)) * Math.min(34, V.W * 0.055);
+      V.eye = J.lerp(V.eye, target, 1 - Math.exp(-dt * 3.4));
+    }
     const f = J.life.finger;
     if (!f.down) return;
     if (performance.now() - lastMoveT > 60) f.speed *= Math.exp(-dt * 10);
@@ -108,16 +119,21 @@
   // ---------- what a touch does ----------
   I.tap = (x, y) => {
     const L = J.life, Wd = J.world, V = J.view, u = V.u;
+    const habitat = J.habitat.touch(x, y, true);
     const b = L.bubbleAt(x, y);
-    if (b) { L.popBubble(b); return 'bubble'; }
+    if (b && !habitat) { L.popBubble(b); return 'bubble'; }
     J.field.disturb(x, y, 15 * u, -24);
     L.kick(x, y, 80 * u, 70);
-    const plant = Wd.push(x, y, 70 * u, 1.3);
+    const plant = Wd.brush(x, y, 0, 0, true);
     J.audio.splash(x / V.W, 0.45);
     const f = L.fishAt(x, y);
+    if (habitat && !f) {
+      if (habitat === 'worm') L.sediment(x, y, J.view.D * 0.2, 0.3);
+      haptic(8);
+      return habitat;
+    }
     if (f) {
       L.touchFish(f, x, y);
-      J.world.push(x, y, 50 * u, 1);
       haptic(12);
       return 'fish';
     }
@@ -155,6 +171,9 @@
     }
     const vx = (x1 - x0) / dt, vy = (y1 - y0) / dt, m = Math.hypot(vx, vy) || 1, cap = Math.min(m, 900) / m;
     J.flow.add(x1, y1, vx * cap * 0.55, vy * cap * 0.55, (45 + 55 * k) * u);
+    const plant = J.world.brush(x1, y1, x1 - x0, y1 - y0, false);
+    if (plant && Math.random() < dt * 9) J.life.bubblesAtScreen(x1, y1, 1, plant.Z - 3);
+    J.habitat.touch(x1, y1, false);
     J.drag = Math.max(J.drag, speed);
     if (speed > 650 && Math.random() < k * 0.6) J.life.bubblesAtScreen(x1, y1, 1 + ((k * 3) | 0));
   };

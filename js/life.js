@@ -83,12 +83,27 @@
     harlequin: 'Harlequin rasbora', guppy: 'Fancy guppy', rainbow: 'Boesemani rainbowfish',
     gourami: 'Honey gourami', cory: 'Corydoras',
   };
+  L.limit = 90;
+  L.facts = {
+    neon: ['Paracheirodon innesi', 'Amazon basin', '3–4 cm', 'Midwater', 'Follows the school. Its blue stripe reflects light from microscopic plates.'],
+    ember: ['Hyphessobrycon amandae', 'Araguaia basin, Brazil', '2 cm', 'Midwater', 'Shelters in fine leaves and picks tiny prey from the water.'],
+    rummy: ['Petitella bleheri', 'Amazon and Orinoco basins', '4–5 cm', 'Midwater', 'An active swimmer that turns in close formation with its school.'],
+    harlequin: ['Trigonostigma heteromorpha', 'Southeast Asia', '4–5 cm', 'Midwater', 'In the wild, pairs lay eggs beneath broad leaves.'],
+    guppy: ['Poecilia reticulata', 'Northeastern South America', '3–6 cm', 'Upper water', 'Picks food from the surface. Females give birth to live young.'],
+    rainbow: ['Melanotaenia boesemani', 'Ayamaru lakes, New Guinea', '8–12 cm', 'Open water', 'Cruises in groups. Mature males develop vivid blue and orange flanks.'],
+    gourami: ['Trichogaster chuna', 'India and Bangladesh', '5–6 cm', 'Upper water', 'Explores with threadlike pelvic fins and can breathe air at the surface.'],
+    cory: ['Corydoradinae', 'South America', 'Varies by species', 'Substrate', 'Searches soft sand with sensitive barbels and occasionally gulps air.'],
+  };
+  L.label = f => f.record.name || L.names[f.sp] + ' · ' + f.record.number;
+
   // Keep the other schools in reserve so a selection never resets the tank.
   L.selectSpecies = (selection) => {
     const enabled = L.ORDER.filter(sp => Array.isArray(selection) && selection.includes(sp));
     J.settings.species = enabled.length ? enabled : L.ORDER.slice();
     L.fish = L.stock.filter(f => J.settings.species.includes(f.sp));
-    L.companion = L.fish.find(f => f.companion);
+    L.groups = Object.fromEntries(L.ORDER.map(sp => [sp, L.fish.filter(f => f.sp === sp)]));
+    L.companion = L.groups.gourami[0];
+    for (const f of L.groups.gourami) f.companion = f === L.companion;
     if (!L.fish.includes(L.touched)) L.touched = null;
   };
 
@@ -128,42 +143,95 @@
   }
 
   // ---------- population ----------
+  function presetCounts() {
+    const V = J.view;
+    const area = J.clamp((V.W * V.H) / (390 * 844), 0.6, 1.6);
+    const pop = { calm: 0.65, lively: 1, busy: 1.4 }[J.settings.population] || 1;
+    const k = area * pop * (V.portrait ? 0.56 : 0.65);
+    return { neon: Math.round(10 * k), ember: Math.round(9 * k), rummy: Math.round(8 * k), harlequin: Math.round(6 * k), guppy: Math.round(5 * k), rainbow: Math.max(2, Math.round(3 * k)), gourami: 1, cory: Math.round(6 * Math.min(k, 1.4)) };
+  }
+
+  function createFish(record) {
+    const { sp, number } = record, S = SP[sp], V = J.view, u = V.u, D = V.D;
+    const Z = D * (sp === 'gourami' ? 0.12 : J.rand(0.12, 0.88 - 0.56 * J.settings.proximity));
+    const baseLen = S.len * u * V.fishK * J.rand(0.9, 1.1);
+    const len = baseLen * J.settings.fishSize;
+    const { x, y, yf } = spawn(S, Z, len);
+    const f = {
+      kind: 'fish', id: nextId++, sp, S, x, y, Z,
+      record, vx: 0, vy: 0, vz: J.rand(-5, 5), yaw: Math.random() < 0.5 ? 0 : Math.PI, pitch: 0, bend: 0,
+      ph: Math.random() * 6.28, amp: 0.06, baseLen, len,
+      cur: J.rand(S.cur[0], S.cur[1]), sens: J.rand(S.sens[0], S.sens[1]), soc: S.soc * J.rand(0.8, 1.1),
+      spd: J.rand(S.spd[0], S.spd[1]) * u, restK: J.rand(0.2, 1), yf,
+      flee: 0, fdx: 0, fdy: 0, fdz: 0, fturn: 0, pend: 0, pendX: 0, pendY: 0, pendS: 0,
+      wx: x, wy: y, wz: Z, wt: 0, rest: 0, full: J.rand(0, 0.3), gape: 0, att: false, orb: Math.random() * 6.28,
+      state: 'wander', stateT: J.rand(4, 10), nameT: 0, fin: Math.random() * 6.28, forage: 0, air: J.rand(60, 200), hue: J.rand(-1, 1),
+    };
+    f.vx = Math.cos(f.yaw) * f.spd;
+    if (sp === 'cory') {
+      f.spots = [];
+      for (let k = 0; k < 16; k++) f.spots.push([J.rand(0.15, 0.75), J.rand(-0.5, 0.7), J.rand(0.012, 0.025)]);
+    }
+    if (sp === 'guppy') f.variant = (number - 1) % 5;
+    return f;
+  }
+
+  // Persist identities, not transient positions, so rotating a phone or
+  // rebuilding the plants never renames a fish or resurrects a removed one.
+  L.saveStock = () => {
+    J.settings.roster = L.stock.map(f => f.record);
+    J.save();
+  };
+  function newFish(sp, manual) {
+    const number = 1 + L.stock.reduce((n, f) => f.sp === sp ? Math.max(n, f.record.number) : n, 0);
+    const f = createFish({ sp, number, name: '', manual });
+    L.stock.push(f);
+    return f;
+  }
+  L.addFish = sp => {
+    if (L.stock.length >= L.limit || !L.ORDER.includes(sp)) return;
+    const f = newFish(sp, true);
+    L.selectSpecies([...J.settings.species, sp]);
+    L.saveStock();
+    return f;
+  };
+  L.removeFish = f => {
+    const i = L.stock.indexOf(f);
+    if (i < 0) return;
+    L.stock.splice(i, 1);
+    L.selectSpecies(J.settings.species);
+    L.saveStock();
+  };
+  L.applyPreset = () => {
+    const counts = presetCounts();
+    // Presets only replace unnamed, automatically stocked fish.
+    L.stock = L.stock.filter(f => f.record.manual || f.record.name);
+    for (const sp of L.ORDER) {
+      const n = L.stock.filter(f => f.sp === sp).length;
+      for (let i = n; i < counts[sp] && L.stock.length < L.limit; i++) newFish(sp, false);
+    }
+    L.selectSpecies(J.settings.species);
+    L.saveStock();
+  };
+
   L.populate = () => {
     const V = J.view, D = V.D, u = V.u;
     L.fish.length = 0; L.shrimp.length = 0; L.snails.length = 0; L.parts.length = 0; L.flies.length = 0;
-    const area = J.clamp((V.W * V.H) / (390 * 844), 0.6, 1.6), q = J.qualityMul();
-    const pop = { calm: 0.65, lively: 1, busy: 1.4 }[J.settings.population] || 1;
-    const k = area * pop * (V.portrait ? 0.56 : 0.65);
-    const counts = { neon: Math.round(10 * k), ember: Math.round(9 * k), rummy: Math.round(8 * k), harlequin: Math.round(6 * k), guppy: Math.round(5 * k), rainbow: Math.max(2, Math.round(3 * k)), gourami: 1, cory: Math.round(6 * Math.min(k, 1.4)) };
-    for (const sp in counts) {
-      const S = SP[sp];
-      for (let i = 0; i < counts[sp]; i++) {
-        const Z = D * (sp === 'gourami' ? 0.12 : J.rand(0.12, 0.88 - 0.56 * J.settings.proximity));
-        const baseLen = S.len * u * V.fishK * J.rand(0.9, 1.1);
-        const len = baseLen * J.settings.fishSize;
-        const { x, y, yf } = spawn(S, Z, len);
-        const f = {
-          kind: 'fish', id: nextId++, sp, S, x, y, Z,
-          vx: J.rand(-20, 20), vy: 0, vz: J.rand(-5, 5), yaw: Math.random() < 0.5 ? 0 : Math.PI, pitch: 0, bend: 0,
-          ph: Math.random() * 6.28, amp: 0.06, baseLen, len,
-          cur: J.rand(S.cur[0], S.cur[1]), sens: J.rand(S.sens[0], S.sens[1]), soc: S.soc * J.rand(0.8, 1.1),
-          spd: J.rand(S.spd[0], S.spd[1]) * u, restK: J.rand(0.2, 1), yf,
-          flee: 0, fdx: 0, fdy: 0, fdz: 0, fturn: 0, pend: 0, pendX: 0, pendY: 0, pendS: 0,
-          wx: x, wy: y, wz: Z, wt: 0, rest: 0, full: J.rand(0, 0.3), gape: 0, att: false, orb: Math.random() * 6.28,
-          state: 'wander', stateT: J.rand(4, 10), nameT: 0, fin: Math.random() * 6.28, forage: 0, air: J.rand(60, 200), hue: J.rand(-1, 1),
-        };
-        f.vx = Math.cos(f.yaw) * f.spd;
-        if (sp === 'cory') {
-          f.spots = [];
-          for (let k = 0; k < 16; k++) f.spots.push([J.rand(0.15, 0.75), J.rand(-0.5, 0.7), J.rand(0.012, 0.025)]);
+    const roster = J.settings.roster;
+    if (roster) {
+      for (const record of roster) L.fish.push(createFish(record));
+    } else {
+      const counts = presetCounts();
+      for (const sp of L.ORDER) {
+        for (let i = 1; i <= counts[sp]; i++) {
+          const name = sp === 'gourami' ? J.settings.name : '';
+          L.fish.push(createFish({ sp, number: i, name }));
         }
-        if (sp === 'gourami') f.companion = true;
-        if (sp === 'guppy') f.variant = i % 5;
-        L.fish.push(f);
       }
     }
     L.stock = L.fish;
     L.selectSpecies(J.settings.species);
+    const q = J.qualityMul();
     // shrimp: some walk on the sand, some on the wood, two hide in the moss
     const perches = J.world.perches;
     for (let i = 0; i < 6; i++) {
@@ -206,7 +274,7 @@
 
   // ---------- helpers ----------
   const scr = { x: 0, y: 0 };
-  function toScreen(o) { const p = J.pz(o.Z); scr.x = J.view.cx + (o.x - J.view.cx) * p; scr.y = J.view.cy + (o.y - J.view.cy) * p; return scr; }
+  function toScreen(o) { scr.x = J.sx(o.x, o.Z); scr.y = J.sy(o.y, o.Z); return scr; }
   L.toScreen = (o) => { const s = toScreen(o); return { x: s.x, y: s.y }; };
   const haptic = (ms) => { if (J.settings.haptics) try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} };
 
@@ -239,7 +307,7 @@
       const p = J.pz(f.Z), s = toScreen(f), len = f.len * p;
       // Project the longitudinal axis with the same perspective as the model.
       const cp = Math.cos(f.pitch), dz = cp * Math.sin(f.yaw);
-      const fx = Math.cos(f.yaw) * cp - (J.three3d ? (s.x - J.view.cx) * dz / J.view.camDist : 0);
+      const fx = Math.cos(f.yaw) * cp - (J.three3d ? (s.x - J.view.cx - J.view.eye) * dz / J.view.camDist : 0);
       const fy = -Math.sin(f.pitch) - (J.three3d ? (s.y - J.view.cy) / J.view.camDist : TILT) * dz;
       const fl = Math.hypot(fx, fy) || 1;
       const ax = fx / fl, ay = fy / fl, dx = sx - s.x, dy = sy - s.y;
@@ -344,6 +412,7 @@
 
     for (const f of L.fish) updateFish(f, dt, t, act, surf);
     updateCritters(dt, t);
+    J.habitat.update(dt, t);
     updateBubbles(dt, t, surf);
     updateParticles(dt, t, surf);
     updateFood(dt, surf);
@@ -565,7 +634,7 @@
     f.gape = Math.max(0, f.gape - dt);
     f.full = Math.max(0, f.full - dt * 0.012);
     if (f.nameT > 0) f.nameT -= dt;
-    if (f.flee > 0.3 && Math.random() < dt * 6) J.world.push(s0.x, s0.y, 40, 0.6);
+    if (f.flee > 0.3 && Math.random() < dt * 6) J.world.brush(s0.x, s0.y, f.vx * dt, f.vy * dt, false);
   }
 
   function companion(f, dt) {
@@ -681,17 +750,6 @@
 
   function updateBubbles(dt, t, surf) {
     const V = J.view, u = V.u, set = J.settings;
-    // air stone tucked behind the big stone + oxygen pearls from leaves
-    const rk = J.world.rocks[0];
-    if (rk) {
-      // the stone breathes out little bursts rather than a steady pole of bubbles
-      L.stoneT = (L.stoneT || 0) - dt;
-      if (L.stoneT <= 0) {
-        L.stoneT = J.rand(0.6, 2.4) / Math.max(0.05, set.bubbles);
-        const n = 1 + ((Math.random() * 4 * set.bubbles + 0.5) | 0);
-        for (let i = 0; i < n; i++) L.addBubble(rk.x + rk.r * 0.3 + J.rand(-7, 7), rk.y - rk.r * 0.2 - i * 5, rk.Z + rk.r * 0.9 + J.rand(-8, 8), J.rand(0.9, 2.8) * u, -J.rand(5, 25));
-      }
-    }
     if (Math.random() < dt * set.bubbles * 0.5 && J.world.clumps.length) {
       const c = J.world.clumps[(Math.random() * J.world.clumps.length) | 0], l = c.leaves[(Math.random() * c.leaves.length) | 0];
       L.addBubble(c.x + Math.cos(l.ang) * l.len * 0.7, c.y + Math.sin(l.ang) * l.len * 0.7, c.Z - 2, J.rand(0.9, 1.6) * u, 0);

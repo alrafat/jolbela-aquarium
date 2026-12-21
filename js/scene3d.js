@@ -156,7 +156,9 @@ void main(){
   float mid = 1.0 - smoothstep(0.0, 0.07, abs(vUv.x - 0.5));
   float vein = smoothstep(0.82, 1.0, fract(vUv.y * 9.0 - abs(vUv.x - 0.5) * 2.6)) * (1.0 - mid) * step(0.5, vKind);
   float edge = smoothstep(0.38, 0.5, abs(vUv.x - 0.5));
-  vec3 base = vCol * (1.0 + mid * 0.28 - vein * 0.14 - edge * 0.12);
+  float fleck = sin(vUv.y*65.0 + 2.0*sin(vUv.x*29.0)) * sin(vUv.x*45.0 + vUv.y*17.0);
+  vec3 base = vCol * (1.0 + mid * 0.35 - vein * 0.22 + edge * 0.16 + fleck * 0.09);
+  base += vec3(0.10,0.14,0.03) * edge * vS;
   vec3 c = base * (uAmb + uSunCol * (0.35 + 0.65 * d)) + base * 0.18 * smoothstep(0.2, 1.0, vS);
   c += base * uCausCol * causticF(vec2(vW.x, vW.z) / uCausScale, uTime * 0.32 + 23.0) * uCaus * 0.9 * step(vW.y, uSurfW);
   c *= mix(vec3(0.20,0.36,0.39),vec3(1.08,1.0,0.82),smoothstep(0.0,1.0,vS));
@@ -196,7 +198,9 @@ void main(){
     vec2 c = abs(A) < 0.001 ? vec2(0.0, ss) : vec2((1.0 - cos(A * ss)) / A, sin(A * ss) / A);
     base += vec3(c.x, c.y, 0.0) * aS.x;
   }
-  vec3 dir = normalize(aDir + vec3(aB * aD.w * 0.45 * s, 0.0, 0.0));
+  float ripple = sin(uTime * 1.23 + aD.z - s * 2.3) * 0.085;
+  float bend = (aB * 0.92 + ripple) * aD.w * s;
+  vec3 dir = normalize(vec3(mat2(cos(bend), -sin(bend), sin(bend), cos(bend)) * aDir.xy, aDir.z));
   vec3 sd = cross(dir, vec3(0.0, 0.0, 1.0));
   sd = length(sd) < 0.15 ? vec3(1.0, 0.0, 0.0) : normalize(sd);
   vec3 nr = normalize(cross(sd, dir));
@@ -204,8 +208,9 @@ void main(){
   vec3 p = base + dir * (s * aD.x) + sd * (position.x * aD.y) + nr * (position.z * aD.y + sway * aD.x);
   p.y -= s * s * aD.x * 0.1 * aD.w;
   float lim = uSurfW - 2.0;
-  if (p.y > lim) p.y = lim;
-  vN = nr; vW = p; vUv = vec2(position.x + 0.5, s);
+  p += nr * position.x * aD.y * sin(aD.z + s * 5.0 + uTime) * 0.32;
+  p.y = min(p.y, lim);
+  vN = normalize(nr + sd * position.x * 1.35 + dir * bend * 0.5); vW = p; vUv = vec2(position.x + 0.5, s);
   vCol = mix(aC, aC2, smoothstep(0.0, 1.0, aS.w > 0.5 ? aS.y : s * 0.6));
   vS = s; vKind = 1.0;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -611,7 +616,6 @@ void main(){
     cam.position.set(V.cx, -V.cy, V.camDist);
     cam.setViewOffset(W, fullH, 0, fullH / 2 - V.cy, W, H);
     cam.updateProjectionMatrix();
-    built.cam0 = cam.position.clone();
     U.uCausScale.value = 270 * u;
 
     // light
@@ -739,24 +743,26 @@ void main(){
 
     // leaves (java fern, anubias, stem plant leaves)
     const leafGeo = (wfn, fold) => {
-      const g = new T.PlaneGeometry(1, 1, 2, 10); g.translate(0, 0.5, 0);
+      const g = new T.PlaneGeometry(1, 1, fold === 0.1 ? 2 : 4, fold === 0.1 ? 6 : 12); g.translate(0, 0.5, 0);
       const P = g.attributes.position;
       for (let i = 0; i < P.count; i++) { const x = P.getX(i), s = P.getY(i); P.setXYZ(i, x * wfn(s), s, (1 - Math.abs(x) * 2) * fold * Math.sin(Math.PI * s)); }
       return g;
     };
     const SHAPES = {
       anubias: leafGeo((s) => (s < 0.24 ? 0.07 : Math.pow(Math.sin(Math.PI * Math.min(1, (s - 0.2) / 0.82)), 0.75)), 0.12),
-      fern: leafGeo((s) => Math.pow(Math.sin(Math.PI * Math.min(1, s * 1.02)), 1.1) * (1 - s * 0.35), 0.18),
+      fern: leafGeo((s) => Math.pow(Math.sin(Math.PI * s), 0.78) * (0.9 + 0.1 * Math.cos(s * 32)) * (1 - s * 0.24), 0.18),
       stem: leafGeo((s) => Math.pow(Math.sin(Math.PI * s), 0.9), 0.1),
     };
+    built.leaves = { anubias: [], fern: [] };
     const leafSets = { anubias: [], fern: [], stem: [] }, leafOwner = { anubias: [], fern: [], stem: [] };
     Wd.clumps.forEach((c, ci) => c.leaves.forEach((l) => {
       const az = (Math.random() - 0.5) * 1.6, h = Math.cos(l.ang), v = -Math.sin(l.ang);
       const dir = [h * Math.cos(az), v, h * Math.sin(az) * 0.9 + (Math.random() - 0.5) * 0.3];
-      const k = l.shade;
+      const k = l.shade * (0.84 + 0.24 * Math.sin(l.ph));
       const base = c.type === 'anubias' ? [0.06 * k, 0.42 * k, 0.26 * k] : [0.24 * k, 0.54 * k, 0.12 * k];
       leafSets[c.type].push({ p: [c.x, -c.y, -c.Z], dir, len: l.len * (c.type === 'fern' ? 1.15 : 1.05), wid: l.wid * 1.05, ph: l.ph, flex: l.flex, stem: [0, 0, 0, 0], c1: base, c2: J.mix3(base, [0.59, 0.81, 0.18], 0.68) });
       leafOwner[c.type].push(ci);
+      built.leaves[c.type].push(l);
     }));
     (Wd.stems || []).forEach((c, ci) => c.stems.forEach((s) => {
       const nodes = Math.round(s.h / (7 * u));
@@ -795,28 +801,26 @@ void main(){
 
     // ---------- fish ----------
     for (const sp of L.ORDER) {
-      const list = L.stock.filter((f) => f.sp === sp);
-      if (!list.length) continue;
-      const S = L.SP[sp], model = fishModel(sp, S), n = list.length;
+      const S = L.SP[sp], model = fishModel(sp, S), n = L.limit;
       const aWave = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), aTint = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       const tints = sp === 'guppy' ? [[1, 0.45, 0.18], [0.35, 0.6, 1], [1, 0.25, 0.32], [1, 0.86, 0.25], [0.65, 0.35, 1]] : null;
-      list.forEach((f, i) => { const t = tints ? tints[(f.variant || 0) % tints.length] : [1 + f.hue * 0.04, 1, 1 - f.hue * 0.04]; aTint.setXYZ(i, t[0], t[1], t[2]); });
       for (const g of [model.body, model.fins]) { g.setAttribute('aWave', aWave); g.setAttribute('aTint', aTint); }
       const bodyMat = patch(new T.MeshPhongMaterial({ map: fishTex(sp, S, false), emissiveMap: sp === 'neon' ? fishTex(sp, S, true) : null, emissive: sp === 'neon' ? 0xffffff : 0x000000, emissiveIntensity: sp === 'neon' ? 0.55 : 0, shininess: 52, specular: 0x64696f }), { fish: true, iris: S.cols.iris });
       const finMat = patch(new T.MeshPhongMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false, shininess: 30, specular: 0x333333 }), { fish: true });
       const body = new T.InstancedMesh(model.body, bodyMat, n), fins = new T.InstancedMesh(model.fins, finMat, n);
       body.frustumCulled = fins.frustumCulled = false; fins.renderOrder = 2;
       scene.add(body, fins);
-      built.fish[sp] = { list, body, fins, aWave };
+      built.fish[sp] = { body, fins, aWave, aTint, tints };
     }
     // blob shadows under fish
     {
       const c = J.makeCanvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
       gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
       const pg = new T.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2);
-      const sh = new T.InstancedMesh(pg, new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.5, fog: false }), L.stock.length);
+      const sh = new T.InstancedMesh(pg, new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.5, fog: false }), L.limit);
       sh.frustumCulled = false; sh.renderOrder = 1; scene.add(sh); built.shadows = sh;
     }
+    built.updateHabitat = J.habitat.build3D(T, scene);
     // shrimp and snails
     {
       const sm = new T.InstancedMesh(shrimpGeo(), patch(new T.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: 0x553333, transparent: true, opacity: 0.94 })), L.shrimp.length);
@@ -965,9 +969,13 @@ void main(){
     scene.fog.near = V.camDist + 20; scene.fog.far = V.camDist + V.D * (1.55 + clar * 0.9);
     U.uFogNear.value = scene.fog.near; U.uFogFar.value = scene.fog.far; U.uFogMax.value = 1;
     built.sun.intensity = 0.6 + env.caus * 0.5; built.hemi.intensity = 0.38 + env.expo * 0.12;
-    // gentle camera drift (optional)
-    if (set.drift && !J.reducedMotion) cam.position.set(built.cam0.x + Math.sin(t * 0.05) * 7 * u, built.cam0.y + Math.sin(t * 0.037) * 4 * u, built.cam0.z);
-    else cam.position.copy(built.cam0);
+    // Shift the eye and the projection together. The front glass stays fixed
+    // while the deeper rockwork moves against the foreground leaves.
+    if (cam.position.x !== V.cx + V.eye) {
+      cam.position.x = V.cx + V.eye;
+      cam.view.offsetX = -V.eye;
+      cam.updateProjectionMatrix();
+    }
     // water level
     const wl = built.wall, wallTop = J.surfY();
     wl.m.scale.y = Math.max(1, wl.bot - wallTop); wl.m.position.y = -wl.bot;
@@ -975,9 +983,19 @@ void main(){
     // fish
     for (const sp in built.fish) {
       const B = built.fish[sp], aw = B.aWave.array;
-      B.body.visible = B.fins.visible = set.species.includes(sp);
+      const list = L.groups[sp];
+      B.body.count = B.fins.count = list.length;
+      B.body.visible = B.fins.visible = list.length > 0;
       if (!B.body.visible) continue;
-      B.list.forEach((f, i) => {
+      if (B.list !== list) {
+        list.forEach((f, i) => {
+          const tint = B.tints ? B.tints[f.variant] : [1 + f.hue * 0.04, 1, 1 - f.hue * 0.04];
+          B.aTint.setXYZ(i, ...tint);
+        });
+        B.aTint.needsUpdate = true;
+        B.list = list;
+      }
+      list.forEach((f, i) => {
         dummy.position.set(f.x, -f.y, -f.Z);
         dummy.rotation.set(-f.bend * 0.5, f.yaw, f.pitch, 'YZX');
         dummy.scale.setScalar(f.len);
@@ -998,6 +1016,7 @@ void main(){
       sh.count = L.fish.length;
       sh.instanceMatrix.needsUpdate = true;
     }
+    built.updateHabitat();
     // shrimp & snails
     L.shrimp.forEach((s, i) => {
       const hop = s.flick > 0 ? Math.sin((s.flick / 0.38) * Math.PI) * 10 * u : 0;
@@ -1017,7 +1036,9 @@ void main(){
     if (built.stalkB) { const a = built.stalkB.array, own = built.stalkOwner; for (let i = 0; i < own.length; i++) a[i * 4] = Wd.stems[own[i]].b; built.stalkB.needsUpdate = true; }
     for (const type in built.leafB) {
       const a = built.leafB[type].array, own = built.leafOwner[type], src = type === 'stem' ? Wd.stems : Wd.clumps;
-      for (let i = 0; i < own.length; i++) a[i] = src[own[i]].b; built.leafB[type].needsUpdate = true;
+      const leaves = built.leaves[type];
+      for (let i = 0; i < own.length; i++) a[i] = src[own[i]].b + (leaves ? leaves[i].b : 0);
+      built.leafB[type].needsUpdate = true;
     }
     // floaters + roots
     {

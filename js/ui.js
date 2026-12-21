@@ -17,33 +17,7 @@
       });
     }
 
-    // Reuse the canvas renderer for portraits, independent of the WebGL camera.
-    const L = J.life;
-    for (const sp of L.ORDER) {
-      const b = document.createElement('button');
-      b.dataset.sp = sp;
-      const portrait = J.makeCanvas(144, 88);
-      const sample = L.stock.find(f => f.sp === sp);
-      L.drawFish(portrait.getContext('2d'), {
-        ...sample, x: 84, y: 42, Z: 0, yaw: 0, pitch: 0, amp: 0, len: sp === 'guppy' ? 75 : 94,
-      }, 0);
-      b.append(portrait, L.names[sp]);
-      b.addEventListener('click', () => {
-        const list = J.settings.species;
-        L.selectSpecies(list.includes(sp) ? list.filter(k => k !== sp) : [...list, sp]);
-        J.save(); UI.refresh();
-      });
-      $('species').append(b);
-    }
-    $('allFish').addEventListener('click', () => {
-      L.selectSpecies(L.ORDER); J.save(); UI.refresh();
-    });
-    for (const key of ['fishSize', 'proximity']) {
-      $(key).addEventListener('input', e => {
-        J.settings[key] = +e.target.value;
-        J.save(); refreshFish();
-      });
-    }
+    initFish();
 
     // sound
     $('snd').addEventListener('click', () => {
@@ -57,7 +31,7 @@
     $('foods').addEventListener('click', (e) => { const b = e.target.closest('[data-f]'); if (!b) return; J.settings.food = b.dataset.f; J.save(); setFeed(true); UI.refresh(); });
     $('blk').addEventListener('input', (e) => { J.settings.blackwater = +e.target.value; J.save(); });
     $('bright').addEventListener('input', (e) => { J.settings.brightness = +e.target.value; J.save(); });
-    $('pop').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b || b.dataset.p === J.settings.population) return; J.settings.population = b.dataset.p; J.save(); UI.refresh(); J.rebuild(); });
+    $('pop').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b || b.dataset.p === J.settings.population) return; J.settings.population = b.dataset.p; L.applyPreset(); UI.refresh(); });
     $('plants').addEventListener('click', (e) => { const b = e.target.closest('[data-pl]'); if (!b || b.dataset.pl === J.settings.plants) return; J.settings.plants = b.dataset.pl; J.save(); UI.refresh(); J.rebuild(); });
     $('drift').addEventListener('click', () => { J.settings.drift = !J.settings.drift; J.save(); UI.refresh(); });
     $('hap').addEventListener('click', () => { J.settings.haptics = !J.settings.haptics; J.save(); UI.refresh(); if (J.settings.haptics) try { navigator.vibrate && navigator.vibrate(10); } catch (e) {} });
@@ -90,11 +64,6 @@
       const b = e.target.closest('[data-q]'); if (!b || b.dataset.q === J.settings.quality) return;
       J.settings.quality = b.dataset.q; J.save(); UI.refresh(); J.rebuild();
     });
-    const nm = $('name');
-    nm.value = J.settings.name || '';
-    nm.addEventListener('input', () => { J.settings.name = nm.value.trim().slice(0, 24); J.save(); if (J.life.companion) J.life.companion.nameT = 3; });
-    nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') nm.blur(); });
-
     // stillness: the corner brings the controls back
     $('corner').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setStill(false); });
 
@@ -107,6 +76,119 @@
 
   UI.touchedWater = () => { if (panel) showPanel(null); };
 
+  const L = J.life;
+  let school = 'gourami', selected = null;
+  const members = () => L.stock.filter(f => f.sp === school);
+
+  function portrait(canvas, sp, fish) {
+    const g = canvas.getContext('2d');
+    g.clearRect(0, 0, canvas.width, canvas.height);
+    g.save();
+    g.scale(canvas.width / 144, canvas.height / 88);
+    L.drawFish(g, {
+      id: 1, spots: [], variant: 0, ...fish, S: L.SP[sp], sp,
+      x: sp === 'guppy' ? 92 : 84, y: 42, Z: 0, yaw: 0, pitch: 0, amp: 0, bend: 0, fin: 1,
+      ph: 0, gape: 0, len: sp === 'guppy' ? 75 : 94,
+    }, 0);
+    g.restore();
+  }
+
+  function profile(sp, f) {
+    school = sp;
+    const list = members();
+    selected = list.includes(f) ? f : list[0];
+    const [latin, origin, size, zone, habits] = L.facts[sp];
+    $('fishTitle').textContent = L.names[sp];
+    $('latin').textContent = latin;
+    $('origin').textContent = origin;
+    $('adult').textContent = size;
+    $('zone').textContent = zone;
+    $('habits').textContent = habits;
+    portrait($('portrait'), sp, selected);
+    $('fishCount').textContent = list.length + ' in tank';
+    $('addFish').disabled = L.stock.length >= L.limit;
+    $('addFish').textContent = $('addFish').disabled ? 'Tank full' : '+ Add fish';
+    $('individual').hidden = !selected;
+    $('roster').replaceChildren(...list.map(o => new Option(L.label(o), o.id)));
+    if (selected) {
+      $('roster').value = selected.id;
+      $('name').value = selected.record.name;
+      $('removeFish').textContent = 'Remove';
+    }
+    showPanel('p-profile');
+    refreshFish();
+  }
+
+  function initFish() {
+    for (const sp of L.ORDER) {
+      const b = document.createElement('button');
+      b.dataset.sp = sp;
+      b.setAttribute('aria-controls', 'p-profile');
+      const pic = J.makeCanvas(144, 88);
+      portrait(pic, sp, L.stock.find(f => f.sp === sp));
+      const label = document.createElement('span');
+      label.append(L.names[sp], document.createElement('small'));
+      b.append(pic, label);
+      b.addEventListener('click', () => profile(sp));
+      $('species').append(b);
+    }
+    $('backFish').onclick = () => showPanel('p-fish');
+    $('roster').onchange = e => profile(school, members().find(f => f.id === +e.target.value));
+    $('name').oninput = e => {
+      selected.record.name = e.target.value.trim();
+      $('roster').selectedOptions[0].textContent = L.label(selected);
+      $('removeFish').textContent = 'Remove';
+      L.saveStock();
+    };
+    $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+    $('visibleFish').onclick = () => {
+      const list = J.settings.species;
+      L.selectSpecies(list.includes(school) ? list.filter(k => k !== school) : [...list, school]);
+      J.save(); refreshFish();
+    };
+    $('addFish').onclick = () => {
+      const f = L.addFish(school);
+      if (f) {
+        profile(school, f);
+        $('name').scrollIntoView({block: 'nearest'});
+      }
+    };
+    $('removeFish').onclick = e => {
+      if (e.currentTarget.textContent === 'Remove') {
+        e.currentTarget.textContent = 'Confirm removal';
+        return;
+      }
+      const next = $('roster').selectedIndex;
+      L.removeFish(selected);
+      profile(school, members()[next]);
+    };
+    $('findFish').onclick = () => {
+      L.selectSpecies([...J.settings.species, school]);
+      J.save(); refreshFish(); showPanel(null);
+      J.zoom.z = 1;
+      const pt = L.toScreen(selected);
+      L.touchFish(selected, pt.x, pt.y);
+    };
+    $('nameTag').onclick = () => {
+      const f = L.touched || L.companion;
+      if (f) profile(f.sp, f);
+    };
+    $('allFish').onclick = () => {
+      L.selectSpecies(L.ORDER); J.save(); refreshFish();
+    };
+    for (const key of ['fishSize', 'proximity']) {
+      $(key).addEventListener('input', e => {
+        J.settings[key] = +e.target.value;
+        J.save(); refreshFish();
+      });
+    }
+  }
+
+  UI.rebuilt = () => {
+    if (panel === 'p-profile') profile(school, members().find(f => f.record.number === selected?.record.number));
+    else refreshFish();
+  };
+
   function refreshFish() {
     const s = J.settings;
     $('fishSize').value = s.fishSize;
@@ -116,16 +198,23 @@
     for (const b of $('species').children) {
       const selected = s.species.includes(b.dataset.sp);
       b.setAttribute('aria-pressed', selected);
-      b.disabled = selected && s.species.length === 1;
+      const count = L.stock.filter(f => f.sp === b.dataset.sp).length;
+      b.querySelector('small').textContent = count + (selected ? ' in tank' : ' hidden');
+    }
+    if (panel === 'p-profile') {
+      const visible = s.species.includes(school);
+      $('visibleFish').textContent = visible ? 'Hide species' : 'Show species';
+      $('visibleFish').disabled = visible && s.species.length === 1;
     }
   }
 
   function showPanel(id) {
+    if (id && panel !== id) $(id).scrollTop = 0;
     panel = id;
     for (const p of document.querySelectorAll('.panel')) p.classList.toggle('open', p.id === id);
     for (const b of document.querySelectorAll('#bar [data-a]')) {
       const a = b.dataset.a, pid = { fish: 'p-fish', sound: 'p-sound', water: 'p-water', mood: 'p-mood', set: 'p-set' }[a];
-      if (pid) { b.classList.toggle('on', pid === id); b.setAttribute('aria-expanded', pid === id); }
+      if (pid) { const active = pid === id || (a === 'fish' && id === 'p-profile'); b.classList.toggle('on', active); b.setAttribute('aria-expanded', active); }
       if (a === 'feed') b.classList.toggle('on', J.mode.feed);
     }
   }
@@ -135,7 +224,7 @@
       J.mode.glass = false; J.glassMode(false); setFeed(false);
     }
     if (a === 'fish' || a === 'sound' || a === 'water' || a === 'mood' || a === 'set') {
-      const id = 'p-' + a; showPanel(panel === id ? null : id);
+      const id = 'p-' + a; showPanel(panel === id || (a === 'fish' && panel === 'p-profile') ? null : id);
       return;
     }
     if (a === 'feed') { const on = !J.mode.feed; setFeed(on); showPanel(on ? 'p-feed' : null); UI.refresh(); return; }

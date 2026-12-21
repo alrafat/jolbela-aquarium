@@ -168,6 +168,21 @@
       Wd.stems.push({ kind: 'stems', type, x: x0, Z: Z0, sx: J.sx(x0, Z0), sy: J.sy(J.floorY(x0, Z0), Z0), b: 0, bv: 0, stems });
     }
 
+    // Low broad-leaf rosettes around the front glass and epiphytes on the wood.
+    for (const side of [0, 1]) {
+      for (let i = 0; i < 7 * q; i++) {
+        const Z = D * (0.012 + banks() * 0.13);
+        const edge = banks() * 0.28;
+        const x = J.ux(W * (side ? 1 - edge : edge), Z);
+        makeClump('anubias', x, J.floorY(x, Z), Z, 9, [19, 58], [9, 21],
+          -1.57, 1.46, [36, 105, 63], banks);
+      }
+    }
+    for (const sg of segs.filter(s => s.moss && s.r0 > 4 * u).slice(0, 12)) {
+      makeClump('fern', sg.x1, sg.y1 - sg.r1 * 0.5, sg.z1 - sg.r1, 8,
+        [16, 43], [5, 10], -1.57, 1.5, [89, 141, 47], banks);
+    }
+
     // floating frogbit leaves with dangling roots
     const nF = V.portrait ? 7 : 9;
     for (let i = 0; i < nF; i++) {
@@ -195,11 +210,11 @@
     for (let i = 0; i < n; i++) {
       const t = n === 1 ? 0.5 : i / (n - 1);
       const ang = dir + (t - 0.5) * 2 * spread * (0.8 + R() * 0.4) + (R() - 0.5) * 0.2;
-      leaves.push({ ang, len: J.lerp(lenR[0], lenR[1], R()) * u * (1 - Math.abs(t - 0.5) * 0.5), wid: J.lerp(widR[0], widR[1], R()) * u, ph: R() * 6.28, flex: 0.5 + R() * 0.6, shade: 0.8 + R() * 0.35 });
+      leaves.push({ ang, b: 0, bv: 0, len: J.lerp(lenR[0], lenR[1], R()) * u * (1 - Math.abs(t - 0.5) * 0.5), wid: J.lerp(widR[0], widR[1], R()) * u, ph: R() * 6.28, flex: 0.5 + R() * 0.6, shade: 0.8 + R() * 0.35 });
     }
     leaves.sort((a, b) => Math.abs(b.ang + Math.PI / 2) - Math.abs(a.ang + Math.PI / 2));
     const p = J.pz(Z);
-    const c = { kind: 'clump', type, x, y, Z, sx: J.sx(x, Z), sy: J.sy(y, Z), p, leaves, b: 0, bv: 0, base, grads: null };
+    const c = { kind: 'clump', type, x, y, Z, sx: J.sx(x, Z), sy: J.sy(y, Z), p, leaves, reach: (lenR[1] * 1.15 + 46) * u, b: 0, bv: 0, base, grads: null };
     Wd.clumps.push(c);
     return c;
   }
@@ -493,6 +508,7 @@
   }
 
   // ---------- per-frame plant motion ----------
+  const leafAngle = (c, l, t) => l.ang + (c.b + l.b) * l.flex * 0.7 + Math.sin(t * 0.94 + l.ph) * 0.068;
   Wd.update = (dt, t) => {
     const flow = J.flow;
     const spring = (o, force, k, d) => { o.bv += (force - o.b * k - o.bv * d) * dt; o.b += o.bv * dt; if (o.b > 1.4) o.b = 1.4; if (o.b < -1.4) o.b = -1.4; };
@@ -502,7 +518,9 @@
     }
     for (const c of Wd.clumps) {
       const f = flow.sample(c.sx, c.sy - 20);
-      spring(c, f.x * 0.01 + J.noise(t * 0.25 + c.sx) * 0.05, 6, 3);
+      const wave = Math.sin(t * 1.23 - c.sx * 0.013 + c.Z * 0.01);
+      spring(c, f.x * 0.016 + wave * (J.reducedMotion ? 0.09 : 0.54), 6, 3);
+      for (const l of c.leaves) spring(l, 0, 14 + 6 * l.flex, 3.2);
     }
     for (const c of Wd.stems || []) {
       const f = flow.sample(c.sx, c.sy - 60);
@@ -524,27 +542,48 @@
     }
   };
 
-  // push plants near a screen point (taps, fish darting)
-  Wd.push = (sx, sy, radius, strength) => {
+  // Brush the swept area of each leaf, including tips far from the root.
+  Wd.brush = (x, y, dx, dy, tap) => {
+    const u = J.view.u;
     let hit = null;
-    for (const b of Wd.vallis) {
-      const ty = b.sy - b.len * b.p * 0.5, d = Math.hypot(b.sx - sx, Math.max(0, Math.abs(ty - sy) - b.len * b.p * 0.4));
-      if (d < radius) { b.bv += (b.sx < sx ? -1 : 1) * strength * (1 - d / radius) * 1.5; if (d < 18) hit = b; }
-    }
+    const bend = (part, plant, px, py, reach) => {
+      const d = Math.hypot(px - x, py - y);
+      if (d >= reach) return;
+      const direction = px < x ? -1 : 1;
+      const force = tap ? direction * 2.7 : J.clamp((dx + direction * Math.abs(dy) * 0.45) / (16 * u), -1.6, 1.6);
+      part.bv = J.clamp(part.bv + force * (1 - d / reach), -4, 4);
+      if (!hit || plant.Z < hit.Z) hit = plant;
+    };
     for (const c of Wd.clumps) {
-      const d = Math.hypot(c.sx - sx, c.sy - 25 * c.p - sy);
-      if (d < radius + 40 * c.p) { c.bv += (c.sx < sx ? -1 : 1) * strength * 0.8 * (1 - d / (radius + 40 * c.p)); if (d < 45 * c.p) hit = hit || c; }
+      const root = J.sx(c.x, c.Z);
+      if (Math.abs(x - root) > c.reach || Math.abs(y - c.sy) > c.reach) continue;
+      for (const l of c.leaves) {
+        const a = leafAngle(c, l, J.time), cx = Math.cos(a), cy = Math.sin(a);
+        const p = J.clamp((x - root) * cx + (y - c.sy) * cy, 0, l.len * c.p * 1.12);
+        bend(l, c, root + cx * p, c.sy + cy * p, 20 * u + l.wid * c.p * 0.6);
+      }
     }
-    for (const c of Wd.stems || []) {
-      const d = Math.hypot(c.sx - sx, c.sy - 60 * J.view.u - sy);
-      if (d < radius + 50) { c.bv += (c.sx < sx ? -1 : 1) * strength * 0.9 * (1 - d / (radius + 50)); if (d < 40) hit = hit || c; }
+    for (const b of Wd.vallis) {
+      const len = b.len * b.p, k = J.clamp((b.sy - y) / len, 0, 1);
+      const lean = 1.1 * (0.4 * b.lean + 0.6 * b.curl + 1.3 * b.b);
+      bend(b, b, J.sx(b.x, b.Z) + len * k * k * lean * 0.5, b.sy - len * k, 23 * u);
     }
-    for (const tf of Wd.tufts) {
-      const d = Math.hypot(tf.sx - sx, tf.sy - 10 - sy);
-      if (d < radius) { tf.bv += (tf.sx < sx ? -1 : 1) * strength * 2 * (1 - d / radius); if (d < 22) hit = hit || tf; }
+    for (const c of Wd.stems) {
+      const h = Math.max(...c.stems.map(s => s.h)) * J.pz(c.Z);
+      const t = J.clamp(c.sy - y, 0, h);
+      bend(c, c, J.sx(c.x, c.Z) + 0.7 * c.b * t * t / h, c.sy - t, 32 * u);
+    }
+    for (const tf of Wd.tufts) bend(tf, tf, tf.sx, tf.sy - 12 * u, 23 * u);
+    for (const fl of Wd.floaters) {
+      const sx = J.sx(fl.x, fl.Z);
+      if (Math.hypot(x - sx, y - J.surfScreen(fl.Z)) < fl.r + 18 * u) {
+        fl.vx = J.clamp(fl.vx + (tap ? (sx < x ? -38 : 38) : dx), -70, 70);
+        hit = fl;
+      }
     }
     return hit;
   };
+
 
   // ---------- drawing (called from the sorted draw list) ----------
   const tmp = new Float32Array(64);
@@ -576,7 +615,7 @@
     const rs = J.rs, path = LEAF[c.type];
     for (let i = 0; i < c.leaves.length; i++) {
       const l = c.leaves[i];
-      const ang = l.ang + c.b * l.flex * 0.6 + Math.sin(t * 0.6 + l.ph) * 0.035;
+      const ang = leafAngle(c, l, t);
       const L = l.len * c.p, Wl = l.wid * c.p, cs = Math.cos(ang), sn = Math.sin(ang);
       g.setTransform(rs * cs * L, rs * sn * L, -rs * sn * Wl, rs * cs * Wl, rs * c.sx, rs * c.sy);
       g.fillStyle = c.grads[i]; g.fill(path);
@@ -585,7 +624,7 @@
     g.strokeStyle = c.rib; g.lineWidth = 0.8 * c.p;
     g.beginPath();
     for (const l of c.leaves) {
-      const ang = l.ang + c.b * l.flex * 0.6, L = l.len * c.p * 0.95;
+      const ang = leafAngle(c, l, t), L = l.len * c.p * 0.95;
       g.moveTo(c.sx + Math.cos(ang) * L * 0.25, c.sy + Math.sin(ang) * L * 0.25); g.lineTo(c.sx + Math.cos(ang) * L, c.sy + Math.sin(ang) * L);
     }
     g.stroke();
