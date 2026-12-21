@@ -1,0 +1,156 @@
+/* Jolbela · ui: one quiet button that opens a small toolbar and its panels; everything fades when idle */
+(function () {
+  'use strict';
+  const J = window.J;
+  const UI = (J.ui = {});
+  const $ = (id) => document.getElementById(id);
+  let idleT = null, panel = null, feedT = null, levelDragging = false;
+
+  const SW = { morning: '#d9c08a', afternoon: '#7fc4b4', golden: '#e0a050', monsoon: '#7f93a6', midnight: '#334d8c', firefly: '#a6d96a' };
+
+  UI.init = () => {
+    const fab = $('fab'), bar = $('bar');
+    if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) bar.querySelector('[data-a=full]').remove();
+
+    fab.addEventListener('click', () => { if (bar.classList.contains('open')) closeAll(); else openBar(); });
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      act(b.dataset.a); poke();
+    });
+    for (const p of document.querySelectorAll('.panel')) { p.addEventListener('pointerdown', poke); p.addEventListener('input', poke); }
+
+    // sound
+    $('snd').addEventListener('click', () => {
+      if (J.audio.on) { J.audio.disable(); J.settings.soundOn = false; }
+      else { J.settings.soundOn = !!J.audio.enable(); }
+      J.save(); UI.refresh();
+    });
+    $('vol').addEventListener('input', (e) => { J.audio.setVolume(+e.target.value); J.save(); });
+    $('hap').addEventListener('click', () => { J.settings.haptics = !J.settings.haptics; J.save(); UI.refresh(); if (J.settings.haptics) try { navigator.vibrate && navigator.vibrate(10); } catch (e) {} });
+
+    // water
+    for (const b of document.querySelectorAll('[data-pct]')) b.addEventListener('click', () => { J.startWaterChange(+b.dataset.pct); });
+    const lv = $('level');
+    lv.addEventListener('pointerdown', () => { levelDragging = true; });
+    addEventListener('pointerup', () => { levelDragging = false; });
+    lv.addEventListener('input', (e) => { levelDragging = true; J.setWaterTarget(+e.target.value); });
+    lv.addEventListener('change', () => { levelDragging = false; });
+    const hold = $('hold');
+    const hOn = (e) => { e.preventDefault(); J.waterChange.auto = null; J.waterChange.hold = true; hold.classList.add('on'); poke(); };
+    const hOff = () => { if (J.waterChange.hold) { J.waterChange.hold = false; J.waterChange.target = J.view.level; } hold.classList.remove('on'); };
+    hold.addEventListener('pointerdown', hOn); hold.addEventListener('pointerup', hOff); hold.addEventListener('pointercancel', hOff); hold.addEventListener('pointerleave', hOff);
+    hold.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') hOn(e); });
+    hold.addEventListener('keyup', hOff);
+    $('clar').addEventListener('input', (e) => { J.settings.clarity = +e.target.value; J.save(); });
+    $('filt').addEventListener('input', (e) => { J.settings.filter = +e.target.value; J.save(); });
+    $('bub').addEventListener('input', (e) => { J.settings.bubbles = +e.target.value; J.save(); });
+
+    // moods
+    const mw = $('moods');
+    mw.innerHTML = J.MOOD_ORDER.map((m) => '<button class="chip" data-m="' + m + '"><i style="background:' + SW[m] + '"></i>' + J.MOOD_NAMES[m] + '</button>').join('');
+    mw.addEventListener('click', (e) => { const b = e.target.closest('[data-m]'); if (!b) return; J.settings.autoMood = false; J.setMood(b.dataset.m); UI.refresh(); });
+    $('clock').addEventListener('click', () => { J.settings.autoMood = !J.settings.autoMood; if (J.settings.autoMood) J.setMood(J.moodForClock()); J.save(); UI.refresh(); });
+
+    // settings
+    $('quality').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-q]'); if (!b || b.dataset.q === J.settings.quality) return;
+      J.settings.quality = b.dataset.q; J.save(); UI.refresh(); J.rebuild();
+    });
+    const nm = $('name');
+    nm.value = J.settings.name || '';
+    nm.addEventListener('input', () => { J.settings.name = nm.value.trim().slice(0, 24); J.save(); if (J.life.companion) J.life.companion.nameT = 3; });
+    nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') nm.blur(); });
+
+    // stillness: the corner brings the controls back
+    $('corner').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setStill(false); openBar(); });
+
+    addEventListener('keydown', (e) => {
+      if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text') return;
+      if (e.key === 'Escape') { if (J.mode.still) setStill(false); closeAll(); }
+    });
+    UI.refresh();
+    dimLater();
+  };
+
+  function openBar() {
+    $('bar').classList.add('open'); $('fab').classList.add('open'); $('fab').classList.remove('dim'); $('fab').setAttribute('aria-expanded', 'true');
+    poke();
+  }
+  function closeAll() {
+    $('bar').classList.remove('open'); $('fab').classList.remove('open'); $('fab').setAttribute('aria-expanded', 'false');
+    showPanel(null);
+    dimLater();
+  }
+  function dimLater() { clearTimeout(idleT); idleT = setTimeout(() => $('fab').classList.add('dim'), 4000); }
+  function poke(ms) {
+    clearTimeout(idleT);
+    $('fab').classList.remove('dim');
+    idleT = setTimeout(() => { if (document.activeElement && document.activeElement.id === 'name') { poke(); return; } closeAll(); }, typeof ms === 'number' ? ms : panel ? 12000 : 6000);
+  }
+  UI.touchedWater = () => { if ($('bar').classList.contains('open') && !panel) poke(2500); else if (panel) poke(5000); };
+
+  function showPanel(id) {
+    panel = id;
+    for (const p of document.querySelectorAll('.panel')) p.classList.toggle('open', p.id === id);
+    for (const b of document.querySelectorAll('#bar [data-a]')) {
+      const a = b.dataset.a, pid = { sound: 'p-sound', water: 'p-water', mood: 'p-mood', set: 'p-set' }[a];
+      if (pid) b.classList.toggle('on', pid === id);
+    }
+  }
+
+  function act(a) {
+    if (a === 'sound' || a === 'water' || a === 'mood' || a === 'set') {
+      const id = 'p-' + a; showPanel(panel === id ? null : id);
+      if (a === 'sound' && !J.audio.on && !J.settings._askedSound) { J.settings._askedSound = true; }
+      return;
+    }
+    showPanel(null);
+    if (a === 'feed') setFeed(!J.mode.feed);
+    else if (a === 'glass') { J.mode.glass = !J.mode.glass; if (J.mode.glass) setFeed(false); J.glassMode(J.mode.glass); }
+    else if (a === 'still') setStill(true);
+    else if (a === 'full') {
+      const d = document, el = d.documentElement;
+      try {
+        if (d.fullscreenElement || d.webkitFullscreenElement) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+        else { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (r && r.catch) r.catch(() => {}); }
+      } catch (e) {}
+    }
+    UI.refresh();
+  }
+
+  function setFeed(on) {
+    J.mode.feed = on;
+    if (on) { J.mode.glass = false; J.glassMode(false); UI.feedUsed(); }
+    UI.refresh();
+  }
+  UI.feedUsed = () => { clearTimeout(feedT); feedT = setTimeout(() => { J.mode.feed = false; UI.refresh(); }, 15000); };
+
+  function setStill(on) {
+    J.mode.still = on;
+    document.body.classList.toggle('still', on);
+    $('corner').classList.toggle('on', on);
+    if (on) { const c = $('corner'); c.innerHTML = '<i></i>'; showPanel(null); setFeed(false); J.mode.glass = false; J.glassMode(false); }
+    UI.refresh();
+  }
+
+  UI.refresh = () => {
+    const s = J.settings, bar = $('bar');
+    const snd = bar.querySelector('[data-a=sound]');
+    snd.querySelector('.mute').style.display = J.audio.on ? 'none' : '';
+    snd.querySelector('.w1').style.display = snd.querySelector('.w2').style.display = J.audio.on ? '' : 'none';
+    bar.querySelector('[data-a=feed]').classList.toggle('on', J.mode.feed);
+    bar.querySelector('[data-a=glass]').classList.toggle('on', J.mode.glass);
+    $('snd').setAttribute('aria-checked', J.audio.on ? 'true' : 'false');
+    $('hap').setAttribute('aria-checked', s.haptics ? 'true' : 'false');
+    $('vol').value = s.volume;
+    $('clar').value = s.clarity; $('filt').value = s.filter; $('bub').value = s.bubbles;
+    $('clock').setAttribute('aria-checked', s.autoMood ? 'true' : 'false');
+    for (const b of document.querySelectorAll('#moods [data-m]')) b.classList.toggle('on', b.dataset.m === s.mood);
+    for (const b of document.querySelectorAll('#quality [data-q]')) b.classList.toggle('on', b.dataset.q === s.quality);
+  };
+  let lastClar = -1;
+  UI.waterLevel = (v) => {
+    if (!levelDragging) { const lv = $('level'); if (Math.abs(+lv.value - v) > 0.002) lv.value = v; }
+    const c = J.settings.clarity; if (Math.abs(c - lastClar) > 0.01 && panel === 'p-water') { $('clar').value = c; lastClar = c; }
+  };
+})();

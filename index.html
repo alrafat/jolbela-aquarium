@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>জলবেলা — Jolbela</title>
+<meta name="claude:search" content="Jolbela is a calm, interactive digital aquarium you can touch. Neon tetras, harlequin rasboras, corydoras, cherry shrimp, nerite snails and a golden honey gourami live among driftwood, stones and swaying plants, and the water ripples and swirls under your finger. You can feed the fish, change the water, wipe the glass, switch between morning, golden hour, monsoon rain and moonlit night, and sit in a quiet stillness mode. A relaxing virtual fish tank and nature aquarium screensaver.">
+<meta name="theme-color" content="#0b1e1e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500&family=Tiro+Bangla&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#eef4ef;--muted:rgba(238,244,239,.66);--glass:rgba(16,34,33,.42);--line:rgba(255,255,255,.14);--accent:#f2c066;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--sb:env(safe-area-inset-bottom,0px);--st:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1e1e;color:var(--ink);font:15px/1.4 "Hind Siliguri",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;inset:0;touch-action:none;cursor:default}
+#view{display:block;width:100%;height:100%}
+#sig{position:fixed;left:50%;bottom:calc(18% + var(--sb));transform:translateX(-50%);font:400 clamp(30px,7vw,52px)/1 "Tiro Bangla","Hind Siliguri",serif;color:rgba(255,246,224,.9);text-shadow:0 2px 24px rgba(0,30,30,.6);letter-spacing:.02em;pointer-events:none;opacity:0;animation:sig 4.2s ease .5s forwards}
+@keyframes sig{0%{opacity:0;filter:blur(6px)}25%{opacity:.9;filter:blur(0)}70%{opacity:.9}100%{opacity:0;filter:blur(3px)}}
+button{font:inherit;color:inherit}
+.ic{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#fab{position:fixed;right:calc(14px + var(--sr));bottom:calc(14px + var(--sb));width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);display:grid;place-items:center;box-shadow:0 6px 24px rgba(0,0,0,.25);transition:opacity .8s,transform .3s;opacity:.85;z-index:5;cursor:pointer}
+#fab.dim{opacity:.32}
+#fab.open{transform:rotate(90deg)}
+#bar{position:fixed;right:calc(14px + var(--sr));bottom:calc(70px + var(--sb));display:flex;flex-direction:column-reverse;gap:6px;padding:6px;border-radius:26px;border:1px solid var(--line);background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);box-shadow:0 8px 30px rgba(0,0,0,.25);opacity:0;transform:translateY(10px) scale(.96);pointer-events:none;transition:opacity .35s,transform .35s;z-index:5}
+#bar.open{opacity:1;transform:none;pointer-events:auto}
+#bar button{width:42px;height:42px;border-radius:50%;border:0;background:transparent;display:grid;place-items:center;cursor:pointer;transition:background .2s,color .2s}
+#bar button:hover{background:rgba(255,255,255,.08)}
+#bar button.on{background:rgba(242,192,102,.2);color:var(--accent)}
+#bar button:focus-visible,#fab:focus-visible,.panel :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.panel{position:fixed;right:calc(72px + var(--sr));bottom:calc(14px + var(--sb));width:min(300px,calc(100vw - 96px));max-height:calc(100vh - 40px - var(--st) - var(--sb));overflow:auto;padding:14px 16px 16px;border-radius:20px;border:1px solid var(--line);background:rgba(14,30,29,.55);-webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25);box-shadow:0 10px 40px rgba(0,0,0,.3);opacity:0;transform:translateX(8px);pointer-events:none;transition:opacity .3s,transform .3s;z-index:6;touch-action:pan-y}
+.panel.open{opacity:1;transform:none;pointer-events:auto}
+@media (orientation:landscape){
+  #bar{flex-direction:row-reverse;right:calc(70px + var(--sr));bottom:calc(14px + var(--sb))}
+  .panel{right:calc(14px + var(--sr));bottom:calc(72px + var(--sb));max-height:calc(100vh - 92px - var(--st) - var(--sb))}
+}
+.panel h2{margin:0 0 10px;font-size:13px;font-weight:500;color:var(--muted)}
+.row{display:flex;align-items:center;gap:10px;margin:10px 0}
+.row label{flex:1;font-size:14px}
+.row output{font-size:12px;color:var(--muted);width:34px;text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;flex:1.4;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:3px;background:rgba(255,255,255,.22)}
+input[type=range]::-moz-range-track{height:3px;border-radius:3px;background:rgba(255,255,255,.22)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#f4efe2;margin-top:-8.5px;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:#f4efe2}
+.chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.chip,.seg button,.pill{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:14px;padding:9px 10px;font-size:14px;cursor:pointer;text-align:left;display:flex;align-items:center;gap:8px;min-height:44px}
+.chip i{width:14px;height:14px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.chip.on,.seg button.on,.pill.on{border-color:rgba(242,192,102,.7);background:rgba(242,192,102,.16)}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.seg button{justify-content:center;text-align:center}
+.switch{width:46px;height:28px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.08);position:relative;cursor:pointer;flex:none;padding:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#e9e4d6;transition:transform .25s}
+.switch[aria-checked=true]{background:rgba(242,192,102,.45)}
+.switch[aria-checked=true]::after{transform:translateX(18px)}
+.wl{display:flex;gap:14px;align-items:stretch}
+.wl .lvl{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+#level{writing-mode:vertical-lr;direction:rtl;width:28px;height:150px;flex:none}
+#level::-webkit-slider-runnable-track{width:3px;height:auto}
+#level::-webkit-slider-thumb{margin-top:0;margin-left:-8.5px}
+.wl .col{flex:1;display:flex;flex-direction:column;gap:8px}
+.pill{justify-content:center}
+#hold{touch-action:none}
+input[type=text]{width:100%;font:inherit;font-size:16px;color:var(--ink);background:rgba(255,255,255,.07);border:1px solid var(--line);border-radius:12px;padding:10px 12px;user-select:text;-webkit-user-select:text}
+.hint{font-size:12px;color:var(--muted);margin:6px 0 0}
+#corner{position:fixed;right:0;bottom:0;width:calc(84px + var(--sr));height:calc(84px + var(--sb));z-index:7;display:none}
+#corner.on{display:block}
+#corner i{position:absolute;right:calc(26px + var(--sr));bottom:calc(26px + var(--sb));width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.35);animation:dot 3.5s ease forwards}
+@keyframes dot{0%{opacity:0}20%{opacity:1}100%{opacity:0}}
+body.still #fab,body.still #bar,body.still .panel{opacity:0!important;pointer-events:none!important;transition:opacity 2.5s}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div id="stage" aria-label="Aquarium. Touch the water."><canvas id="view"></canvas></div>
+<div id="sig" aria-hidden="true">জলবেলা</div>
+
+<div id="bar" role="toolbar" aria-label="Aquarium controls">
+  <button data-a="sound" aria-label="Sound" title="Sound"><svg class="ic" viewBox="0 0 24 24"><path d="M4 10h3l4-3.5v11L7 14H4z"/><path class="w1" d="M15 9.5a3.6 3.6 0 0 1 0 5"/><path class="w2" d="M17.6 7a7.2 7.2 0 0 1 0 10"/><path class="mute" d="M15.5 10l4 4M19.5 10l-4 4"/></svg></button>
+  <button data-a="feed" aria-label="Feed" title="Feed"><svg class="ic" viewBox="0 0 24 24"><path d="M7 5l1.6 1.6L7 8.2 5.4 6.6zM12.5 9l1.6 1.6-1.6 1.6-1.6-1.6zM17 4l1.6 1.6L17 7.2l-1.6-1.6zM9.5 14l1.6 1.6-1.6 1.6-1.6-1.6z"/><path d="M3.5 20.5c2-1.2 3.5-1.2 5.5 0s3.5 1.2 5.5 0 3.5-1.2 5.5 0"/></svg></button>
+  <button data-a="water" aria-label="Water" title="Water"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3.5c3.6 4.6 6 7.6 6 10.5a6 6 0 0 1-12 0c0-2.9 2.4-5.9 6-10.5z"/><path d="M9 14.5a3 3 0 0 0 3 3"/></svg></button>
+  <button data-a="mood" aria-label="Light and weather" title="Light and weather"><svg class="ic" viewBox="0 0 24 24"><circle cx="8.5" cy="8.5" r="2.6"/><path d="M8.5 3.5v1.2M3.5 8.5h1.2M5 5l.9.9M12 5l-.9.9"/><path d="M9.2 19.5h8.3a3.4 3.4 0 0 0 .3-6.8 5 5 0 0 0-9.3 1.6 2.6 2.6 0 0 0 .7 5.2z"/></svg></button>
+  <button data-a="glass" aria-label="Clean the glass" title="Clean the glass"><svg class="ic" viewBox="0 0 24 24"><path d="M5 5.5h11M10.5 5.5v4M8 9.5h5l-1 10h-3z"/><path d="M18 9c1.5 1.4 1.5 3.6 0 5M20 7c2.4 2.6 2.4 7.4 0 10"/></svg></button>
+  <button data-a="still" aria-label="Stillness" title="Stillness"><svg class="ic" viewBox="0 0 24 24"><path d="M18.6 9.2A7.2 7.2 0 1 1 15.2 5"/></svg></button>
+  <button data-a="set" aria-label="Settings" title="Settings"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+  <button data-a="full" aria-label="Fullscreen" title="Fullscreen"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+</div>
+<button id="fab" aria-label="Show controls" aria-expanded="false"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="8.6" cy="12" r=".9" fill="currentColor"/><circle cx="12" cy="12" r=".9" fill="currentColor"/><circle cx="15.4" cy="12" r=".9" fill="currentColor"/></svg></button>
+
+<section class="panel" id="p-sound" aria-label="Sound">
+  <h2>Sound</h2>
+  <div class="row"><label for="snd">Underwater sound</label><button class="switch" id="snd" role="switch" aria-checked="false"></button></div>
+  <div class="row"><label for="vol">Volume</label><input type="range" id="vol" min="0" max="1" step="0.01"></div>
+  <div class="row"><label for="hap">Gentle vibration</label><button class="switch" id="hap" role="switch" aria-checked="true"></button></div>
+</section>
+
+<section class="panel" id="p-water" aria-label="Water">
+  <h2>Water</h2>
+  <div class="seg" style="margin-bottom:12px"><button data-pct="0.15">15%</button><button data-pct="0.25">25%</button><button data-pct="0.4">40%</button></div>
+  <div class="wl">
+    <div class="lvl"><span>Level</span><input type="range" id="level" min="0.55" max="1" step="0.005" aria-label="Water level"></div>
+    <div class="col">
+      <button class="pill" id="hold">Hold to refill</button>
+      <div class="row"><label for="clar">Clarity</label><input type="range" id="clar" min="0" max="1" step="0.01"></div>
+      <div class="row"><label for="filt">Current</label><input type="range" id="filt" min="0" max="1" step="0.01"></div>
+      <div class="row"><label for="bub">Bubbles</label><input type="range" id="bub" min="0" max="1" step="0.01"></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="p-mood" aria-label="Light and weather">
+  <h2>Light and weather</h2>
+  <div class="chips" id="moods"></div>
+  <div class="row" style="margin-top:12px"><label for="clock">Follow the time of day</label><button class="switch" id="clock" role="switch" aria-checked="false"></button></div>
+</section>
+
+<section class="panel" id="p-set" aria-label="Settings">
+  <h2>Settings</h2>
+  <div class="row" style="margin-top:0"><label>Detail</label></div>
+  <div class="seg" id="quality"><button data-q="balanced">Balanced</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div>
+  <div class="row" style="margin-top:16px"><label for="name">Name your golden gourami</label></div>
+  <input type="text" id="name" maxlength="24" autocomplete="off" placeholder="A name of your choosing">
+  <p class="hint">It has a small pale mark behind its eye.</p>
+</section>
+
+<div id="corner" aria-label="Show controls"><i></i></div>
+
+<script src="js/core.js"></script>
+<script src="js/water.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/life.js"></script>
+<script src="js/render.js"></script>
+<script src="js/input.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
