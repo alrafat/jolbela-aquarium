@@ -203,7 +203,7 @@ void main(){
     const air = env.air.map((v) => Math.min(255, v * 255));
     g.fillStyle = J.rgba(air); g.fillRect(0, 0, cw, sf * s);
     const bg = g.createLinearGradient(0, sf * s, 0, sb * s);
-    bg.addColorStop(0, 'rgb(170,205,200)'); bg.addColorStop(1, 'rgb(46,100,98)');
+    bg.addColorStop(0, '#62cbca'); bg.addColorStop(1, '#17768a');
     g.fillStyle = bg; g.fillRect(0, sf * s, cw, (sb - sf) * s + 2);
     // the scene, zoomed
     const z = o.zoom, sx0 = (o.zx - o.zx / z) * J.rs, sy0 = (o.zy - o.zy / z) * J.rs;
@@ -231,6 +231,9 @@ void main(){
       }
       g.globalCompositeOperation = 'source-over';
     }
+    const shade = g.createRadialGradient(cw * 0.5, ch * 0.38, 0, cw * 0.5, ch * 0.38, Math.hypot(cw, ch) * 0.59);
+    shade.addColorStop(0.34, 'rgba(0,17,26,0)'); shade.addColorStop(1, 'rgba(0,17,26,.65)');
+    g.fillStyle = shade; g.fillRect(0, 0, cw, ch);
     // mood light
     g.globalCompositeOperation = 'multiply';
     const tint = env.tint.map((v) => Math.min(255, v * env.expo * o.still * 235));

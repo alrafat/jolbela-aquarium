@@ -42,7 +42,7 @@
     J.ui && J.ui.touchedWater();
     if (J.mode.glass) { J.glassWipe(e.clientX, e.clientY, e.clientX, e.clientY, 18 * J.view.u); return; }
     if (J.mode.feed) { J.life.dropFood(s.x); J.ui && J.ui.feedUsed(); if (!primary) setPrimary(p); return; }
-    I.tap(s.x, s.y);
+    if (ptrs.size === 1) I.tap(s.x, s.y);
     if (!primary) setPrimary(p);
   }
   function setPrimary(p) {
@@ -116,7 +116,7 @@
     J.audio.splash(x / V.W, 0.45);
     const f = L.fishAt(x, y);
     if (f) {
-      L.startle(f, x, y, 1, true);
+      L.touchFish(f, x, y);
       J.world.push(x, y, 50 * u, 1);
       haptic(12);
       return 'fish';

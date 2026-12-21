@@ -99,10 +99,13 @@ float causticF(vec2 uv, float time){
   {
     float tt = clamp(position.x + 0.5, 0.0, 1.0);
     float env = 0.12 + 0.88 * (1.0 - tt) * (1.0 - tt);
-    float lat = aWave.y * env * sin(aWave.x - tt * 3.6) + aWave.z * (0.5 - position.x) * (0.5 - position.x) * 0.9;
-    if (aFin > 0.5 && aFin < 1.5) { float tail = max(-0.5 - position.x, 0.0); lat += tail * aWave.y * 2.4 * sin(aWave.x - 3.9); }
-    if (aFin > 2.5 && aFin < 4.5) { lat += aFw * (0.35 + 0.65 * sin(uTime * 5.0 + aWave.x * 0.37 + aFin)) * 0.5 * (aFin > 3.5 ? -1.0 : 1.0); }
+    float lat = aWave.y * env * sin(aWave.x - (1.0 - tt) * 3.6) + aWave.z * (0.5 - position.x) * (0.5 - position.x) * 0.9;
+    if (aFin > 0.5 && aFin < 1.5) { float tail = max(-0.5 - position.x, 0.0); lat += tail * aWave.y * 2.4 * sin(aWave.x - 3.6 - tail * 2.5); }
+    if (aFin > 2.5 && aFin < 4.5) { lat += aFw * (0.42 + 0.58 * sin(uTime * 5.0 + aWave.x * 0.37 + aFin)) * 0.075 * (aFin > 3.5 ? -1.0 : 1.0); }
     if (aFin > 4.5) { lat += aFw * sin(uTime * 1.6 + aWave.x * 0.1 + position.x * 6.0) * 0.25; transformed.y += aFw * sin(uTime * 1.3 + aWave.x * 0.1) * 0.06; }
+    // Open the lower jaw while eating; leave the upper lip and eye fixed.
+    if (aFin == 0.0 && position.y < 0.0)
+      transformed.y -= 0.035 * smoothstep(0.39, 0.5, position.x) * sin(aWave.w * 8.976);
     transformed.z += lat;
     vTint = aFin > 0.5 ? aTint : mix(vec3(1.0), aTint, 0.3);
     vFin = aFin;
@@ -122,8 +125,20 @@ float causticF(vec2 uv, float time){
   }
   #include <fog_vertex>`);
       fs = fs.replace('#include <common>', '#include <common>\n' + UNI + '\nvarying vec3 vCW; varying float vCUp;\n' + CAUSTIC_FN + (opts.fish ? '\nvarying vec3 vTint; varying float vFin;' : ''));
-      if (opts.fish) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vTint; if (vFin < -0.5) diffuseColor.rgb = vec3(0.02, 0.02, 0.025);');
-      fs = fs.replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * uCausCol * ${causTerm('vCW', 'vCUp')} * 0.85;\n` + (opts.fish ? 'float rimF = pow(1.0 - abs(dot(normal, geometryViewDir)), 3.0); outgoingLight += diffuseColor.rgb * rimF * 0.35 + vec3(0.1, 0.16, 0.16) * rimF * step(vFin, 0.5);\n' : '') + '#include <opaque_fragment>');
+      if (opts.fish) fs = fs.replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb *= vTint; if (vFin < -0.5) diffuseColor.rgb = vec3(0.008, 0.013, 0.022);');
+      fs = fs.replace('#include <opaque_fragment>', `outgoingLight += diffuseColor.rgb * uCausCol * ${causTerm('vCW', 'vCUp')} * 0.85;\n` + (opts.fish ? 'float rimF = pow(1.0 - abs(dot(normal, geometryViewDir)), 3.0); outgoingLight += vec3(0.035, 0.09, 0.1) * rimF * step(vFin, 0.5); outgoingLight = outgoingLight / (0.86 + 0.33 * outgoingLight);\n' : '') + '#include <opaque_fragment>');
+      if (opts.iris) {
+        sh.uniforms.uIris = { value: new T.Vector3(...opts.iris).multiplyScalar(1 / 255) };
+        fs = 'uniform vec3 uIris;\n' + fs.replace('#include <opaque_fragment>', `
+          if (vFin < -0.5) {
+            vec2 eye = vMapUv - 0.5;
+            float r = length(eye);
+            vec3 iris = mix(uIris, vec3(1.0,0.91,0.65), 0.35 + eye.y);
+            outgoingLight = mix(vec3(0.009,0.024,0.042), iris, smoothstep(0.25,0.31,r) * (1.0-smoothstep(0.41,0.49,r)));
+            outgoingLight += vec3(0.96) * (1.0-smoothstep(0.055,0.13,length(eye-vec2(-0.10,0.14))));
+          }
+          #include <opaque_fragment>`);
+      }
       sh.vertexShader = vs; sh.fragmentShader = fs;
     };
     mat.customProgramCacheKey = () => (opts.fish ? 'jolfish' : 'jolcaus') + (mat.vertexColors ? 'vc' : '') + (mat.map ? 'm' : '');
@@ -144,7 +159,8 @@ void main(){
   vec3 base = vCol * (1.0 + mid * 0.28 - vein * 0.14 - edge * 0.12);
   vec3 c = base * (uAmb + uSunCol * (0.35 + 0.65 * d)) + base * 0.18 * smoothstep(0.2, 1.0, vS);
   c += base * uCausCol * causticF(vec2(vW.x, vW.z) / uCausScale, uTime * 0.32 + 23.0) * uCaus * 0.9 * step(vW.y, uSurfW);
-  float f = clamp((length(vW - cameraPosition) - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0) * uFogMax;
+  c *= mix(vec3(0.20,0.36,0.39),vec3(1.08,1.0,0.82),smoothstep(0.0,1.0,vS));
+  float f = clamp((cameraPosition.z - vW.z - uFogNear) / (uFogFar - uFogNear), 0.0, 1.0) * uFogMax;
   gl_FragColor = vec4(mix(c, uFogCol, f), 1.0);
 }`;
   const BLADE_VERT = `
@@ -158,7 +174,7 @@ void main(){
   vec3 p = aP.xyz + vec3(c.x, c.y, 0.0) * aD.x;
   float tw = aD.z + s * 2.6 + uTime * 0.25 * aB.w;
   vec3 wdir = vec3(cos(tw), 0.0, sin(tw));
-  float w = aD.y * (1.0 - s * 0.55);
+  float w = aD.y * (1.0 - s * s * s);
   p += wdir * position.x * w;
   float lim = uSurfW - 2.0;
   if (p.y > lim) { p.x += (p.y - lim) * sign(A + 0.0001); p.y = lim; }
@@ -259,19 +275,27 @@ void main(){
   }
   function wallTex(V) {
     return canvasTex(512, 512, (g, w, h) => {
-      const wall = g.createLinearGradient(0, 0, 0, h);
-      wall.addColorStop(0, '#3f817d'); wall.addColorStop(0.45, '#2b6864'); wall.addColorStop(1, '#1b4a47');
+      const wall = g.createRadialGradient(w * 0.46, -h * 0.19, 0, w * 0.46, 0, h * 1.02);
+      wall.addColorStop(0, '#40c7c8'); wall.addColorStop(0.36, '#106782');
+      wall.addColorStop(0.72, '#07364d'); wall.addColorStop(1, '#031e2b');
       g.fillStyle = wall; g.fillRect(0, 0, w, h);
-      const small = J.makeCanvas(128, 128), s = small.getContext('2d'), R = J.seeded(17);
-      s.scale(128 / w, 128 / h);
-      for (let layer = 0; layer < 2; layer++) for (let i = 0; i < 44; i++) {
-        const x = R() * w, base = h, hh = h * (0.25 + R() * (layer ? 0.4 : 0.6)), c = layer ? [56, 104, 70] : [46, 90, 72];
-        s.strokeStyle = J.rgba(J.mix3(c, [34, 92, 92], 0.3 + R() * 0.2), 0.6); s.lineWidth = 5 + R() * 5;
-        const bend = (R() - 0.5) * 60; s.beginPath(); s.moveTo(x, base); s.quadraticCurveTo(x + bend * 0.3, base - hh * 0.5, x + bend, base - hh); s.stroke();
-        s.fillStyle = J.rgba(J.mix3(c, [34, 92, 92], 0.3), 0.55);
-        for (let k = 0; k < 12; k++) { const t = k / 12; s.beginPath(); s.ellipse(x + bend * t * t + (R() - 0.5) * 14, base - hh * t, 10 + R() * 12, 4 + R() * 4, R() - 0.5, 0, 6.283); s.fill(); }
+      const R = J.seeded(17);
+      // Out-of-focus beds of ribbon plants beyond the last rocks.
+      g.save(); g.filter = 'blur(3px)';
+      for (let layer = 0; layer < 3; layer++) {
+        g.fillStyle = ['#08425550', '#052f4066', '#021d2e77'][layer];
+        g.beginPath();
+        for (let i = 0; i < 240; i++) {
+          const x = R() * w, edge = Math.abs(x / w - 0.5) * 2;
+          const top = h * (1 - (0.28 + edge * edge * 0.7) * (0.4 + R() * 0.68) * (1 - layer * 0.14));
+          const dx = (R() - 0.5) * 90;
+          g.moveTo(x, h);
+          g.quadraticCurveTo(x - dx, top + 70, x + dx, top);
+          g.quadraticCurveTo(x - dx + 15, top + 70, x + 12, h);
+        }
+        g.fill();
       }
-      g.imageSmoothingEnabled = true; g.drawImage(small, 0, 0, w, h);
+      g.restore();
       // fade the very top so the waterline blends into the surface's underside
       g.globalCompositeOperation = 'destination-out';
       const f = g.createLinearGradient(0, 0, 0, h * 0.06); f.addColorStop(0, 'rgba(0,0,0,0.85)'); f.addColorStop(1, 'rgba(0,0,0,0)');
@@ -293,9 +317,9 @@ void main(){
       }
       const R = J.seeded(sp.length * 13);
       if (sp === 'neon') {
-        if (!emissive) band(0.02, 0.5, -0.95, -0.08, 'rgba(214,34,46,0.95)');
-        const gr = g.createLinearGradient(0.12 * w, 0, 0.9 * w, 0); gr.addColorStop(0, 'rgba(40,160,255,0.2)'); gr.addColorStop(0.3, emissive ? 'rgb(60,170,255)' : 'rgb(70,210,255)'); gr.addColorStop(1, emissive ? 'rgb(30,110,220)' : 'rgb(60,190,255)');
-        poly([[0.14, 0.16], [0.88, 0.2], [0.9, 0.34], [0.14, 0.3]], gr);
+        if (!emissive) band(0.02, 0.55, -0.99, -0.03, 'rgba(235,16,37,1)');
+        const gr = g.createLinearGradient(0.12 * w, 0, 0.9 * w, 0); gr.addColorStop(0, 'rgba(40,160,255,0.2)'); gr.addColorStop(0.3, emissive ? 'rgb(60,170,255)' : 'rgb(4,140,255)'); gr.addColorStop(1, emissive ? 'rgb(30,110,220)' : 'rgb(4,128,255)');
+        poly([[0.09, -0.04], [0.88, 0.02], [0.9, 0.36], [0.09, 0.32]], gr);
       } else if (emissive) {
         return;
       } else if (sp === 'ember') {
@@ -320,9 +344,22 @@ void main(){
         for (let i = 0; i < 120; i++) { const t = 0.08 + R() * 0.78, d = (R() - 0.35) * 1.5; for (const side of [0, 1]) { g.fillStyle = 'rgba(56,50,40,0.7)'; g.beginPath(); g.arc(t * w, sideY(d, side), 2 + R() * 3, 0, 6.283); g.fill(); } }
         band(0.84, 0.9, -0.2, 0.9, 'rgba(50,44,36,0.7)');
       }
-      // scales
-      g.strokeStyle = 'rgba(40,40,40,0.07)'; g.lineWidth = 1;
-      for (let y = 4; y < h; y += 8) for (let x = (y / 8) % 2 ? 0 : 5; x < w * 0.86; x += 10) { g.beginPath(); g.arc(x, y, 5, 0.2, Math.PI - 0.2); g.stroke(); }
+      if (emissive) return;
+      // Overlapping scales with a brighter upper edge and a curved gill cover.
+      for (let row = 0; row < 18; row++) {
+        for (let x = 28 + (row % 2) * 9; x < w * 0.72; x += 18) {
+          g.beginPath(); g.ellipse(x, row * 14, 10, 8, 0, 1.65, 4.64);
+          g.strokeStyle = 'rgba(37,23,26,.18)'; g.lineWidth = 1.7; g.stroke();
+          g.fillStyle = 'rgba(255,255,224,' + R() * 0.22 + ')'; g.fill();
+        }
+      }
+      for (const side of [0, 1]) {
+        g.beginPath(); g.moveTo(w * 0.81, sideY(0.56, side));
+        g.quadraticCurveTo(w * 0.65, sideY(-0.22, side), w * 0.82, sideY(-0.65, side));
+        g.strokeStyle = 'rgba(55,24,18,.45)'; g.lineWidth = 5; g.stroke();
+        g.beginPath(); g.moveTo(w, sideY(0, side)); g.lineTo(w * 0.943, sideY(-0.15, side));
+        g.strokeStyle = 'rgba(42,14,16,.85)'; g.lineWidth = 6; g.stroke();
+      }
     });
   }
 
@@ -338,14 +375,15 @@ void main(){
         pos.push(x, c >= 0 ? c * ht : c * hb, s * tk); uv.push(t, j / M); fin.push(0); fw.push(0);
       }
     }
-    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const a = i * (M + 1) + j, b = a + M + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
     const cap = (ring, x, flip) => { const c = pos.length / 3; pos.push(x, 0, 0); uv.push(flip ? 1 : 0, 0.5); fin.push(0); fw.push(0); for (let j = 0; j < M; j++) { const a = ring * (M + 1) + j; flip ? idx.push(c, a, a + 1) : idx.push(c, a + 1, a); } };
     cap(0, -0.505, false); cap(N, 0.5 + prof(S.top, 1) * 0.6, true);
     // eyes
-    const eye = new T.SphereGeometry(S.eye * 0.5, 12, 9); eye.scale(1, 1, 0.5);
+    const radius = S.eye * 0.83;
+    const eye = new T.SphereGeometry(radius, 16, 10); eye.scale(1, 1, 0.46);
     for (const side of [-1, 1]) {
       const t = 0.87, base = pos.length / 3, P = eye.attributes.position;
-      for (let i = 0; i < P.count; i++) { pos.push(P.getX(i) + t - 0.5, P.getY(i) + prof(S.top, t) * 0.22, P.getZ(i) + side * thick(t) * 0.92); uv.push(0.99, 0.01); fin.push(-1); fw.push(0); }
+      for (let i = 0; i < P.count; i++) { pos.push(P.getX(i) + t - 0.5, P.getY(i) + prof(S.top, t) * 0.22, P.getZ(i) + side * thick(t) * 0.98); uv.push(0.5 + side * P.getX(i) / (2 * radius), 0.5 + P.getY(i) / (2 * radius)); fin.push(-1); fw.push(0); }
       for (let i = 0; i < eye.index.count; i++) idx.push(eye.index.getX(i) + base);
     }
     const body = new T.BufferGeometry();
@@ -360,23 +398,27 @@ void main(){
       rows = rows || 3; const K = base.length, start = fp.length / 3;
       for (let r = 0; r <= rows; r++) for (let k = 0; k < K; k++) {
         const q = r / rows, b = base[k], o = outer[k], p = [b[0] + (o[0] - b[0]) * q, b[1] + (o[1] - b[1]) * q, b[2] + (o[2] - b[2]) * q];
-        fp.push(p[0], p[1], p[2]); const c = colour(q, k / (K - 1), p); fc.push(c[0], c[1], c[2], c[3]); ff.push(type); fW.push(q);
+        fp.push(p[0], p[1], p[2]); const c = colour(q, k / (K - 1), p); const ray = (k % 2 ? 0.86 : 1.06) * (q === 1 ? 1.15 : 1);
+        fc.push(c[0] * ray, c[1] * ray, c[2] * ray, Math.min(1, c[3] * ray + 0.13)); ff.push(type); fW.push(q);
       }
       for (let r = 0; r < rows; r++) for (let k = 0; k < K - 1; k++) { const a = start + r * K + k, b = a + K; fi.push(a, b, a + 1, b, b + 1, a + 1); }
     };
     const plain = (al) => (q, v) => [fc0[0], fc0[1], fc0[2], al * (1 - q * 0.45)];
     // caudal
     {
-      const K = 11, base = [], outer = [], L = S.tail, spread = S.tail * (sp === 'guppy' ? 0.85 : 0.55), fork = S.fork * 4;
+      const K = 33, base = [], outer = [], L = S.tail, spread = S.tail * (sp === 'guppy' ? 0.85 : 0.55), fork = S.fork * 4.6;
       for (let k = 0; k < K; k++) {
         const v = k / (K - 1), yv = 1 - 2 * v;
         base.push([-0.49, yv * prof(S.top, 0.02) * 0.9, 0]);
-        const depth = fork > 0.01 ? L * (1 - fork * (1 - Math.abs(yv))) : L * (0.78 + 0.22 * Math.sqrt(Math.max(0, 1 - yv * yv)));
-        outer.push([-0.5 - depth, yv * spread, 0]);
+        const depth = fork > 0.01 ? L * (1 - fork * (1 - Math.abs(yv))) : L * (0.57 + 0.43 * Math.sqrt(Math.max(0, 1 - yv * yv)));
+        outer.push([-0.5 - depth, yv * spread, 0.005 * Math.sin(v * 32)]);
       }
       let colour = plain(sp === 'neon' || sp === 'rummy' || sp === 'cory' ? 0.42 : 0.62);
       if (sp === 'rummy') colour = (q, v) => { const a = Math.abs(1 - 2 * v); const blk = (a < 0.18 && q > 0.15) || (a > 0.55 && a < 0.8 && q > 0.35); return blk ? [0.05, 0.05, 0.06, 0.85] : [0.95, 0.95, 0.95, 0.55 * (1 - q * 0.3)]; };
-      if (sp === 'guppy') colour = (q, v) => [1, 1, 1, 0.82 - q * 0.25 + Math.sin(v * 30) * 0.06];
+      if (sp === 'guppy') colour = (q, v) => {
+        const spots = q > 0.24 && q < 0.95 && Math.sin(v * 48 + q * 9) > 0.5;
+        return spots ? [0.09, 0.12, 0.22, 0.85] : [1, 1, 1, 0.86 - q * 0.18];
+      };
       if (sp === 'rainbow') colour = (q) => [0.98, 0.72, 0.25, 0.65 - q * 0.2];
       strip(base, outer, 1, colour, sp === 'guppy' ? 5 : 3);
     }
@@ -480,8 +522,8 @@ void main(){
       for (let i = 0; i < n; i++) for (let j = 0; j < RAD; j++) { const a = start + i * (RAD + 1) + j, b = a + RAD + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
       // round caps
       for (const [p, r] of [[pts[0], rad[0]], [pts[pts.length - 1], rad[rad.length - 1]]]) {
-        const sph = new T.SphereGeometry(r * 1.02, 10, 8), P = sph.attributes.position, b0 = pos.length / 3;
-        for (let i = 0; i < P.count; i++) { pos.push(P.getX(i) + p.x, P.getY(i) + p.y, P.getZ(i) + p.z); const l = Math.hypot(P.getX(i), P.getY(i), P.getZ(i)) || 1; nor.push(P.getX(i) / l, P.getY(i) / l, P.getZ(i) / l); uvs.push(0, 0); clr.push(0.9, 0.9, 0.9); }
+        const sph = new T.SphereGeometry(r * 0.94, 10, 8), P = sph.attributes.position, b0 = pos.length / 3;
+        for (let i = 0; i < P.count; i++) { pos.push(P.getX(i) + p.x, P.getY(i) + p.y, P.getZ(i) + p.z); const l = Math.hypot(P.getX(i), P.getY(i), P.getZ(i)) || 1; nor.push(P.getX(i) / l, P.getY(i) / l, P.getZ(i) / l); uvs.push(0, 0); clr.push(0.42, 0.39, 0.36); }
         for (let i = 0; i < sph.index.count; i++) idx.push(sph.index.getX(i) + b0);
       }
     }
@@ -528,7 +570,7 @@ void main(){
       renderer.outputColorSpace = T.LinearSRGBColorSpace;
       renderer.setClearColor(0x000000, 0);
       U.uCausCol.value = new T.Vector3(1, 1, 1); U.uSunDir.value = new T.Vector3(-0.25, 1, 0.3).normalize(); U.uSunCol.value = new T.Vector3(0.85, 0.84, 0.76);
-      U.uAmb.value = new T.Vector3(0.34, 0.42, 0.4); U.uFogCol.value = new T.Vector3(0.12, 0.32, 0.34);
+      U.uAmb.value = new T.Vector3(0.34, 0.42, 0.4); U.uFogCol.value = new T.Vector3(0.025, 0.19, 0.26);
       canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); S3.lost = true; });
       S3.ok = true;
       return true;
@@ -592,14 +634,24 @@ void main(){
     }
     // sand
     {
-      const nx = 70, nz = 26, pos = [], uvs = [], idx = [];
+      const nx = 120, nz = 50, pos = [], uvs = [], idx = [], sandLight = [];
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) {
         const Z = -8 + (j / nz) * (D + 14), x = J.lerp(xl, xr, i / nx), y = J.floorY(x, Z) + 2 * (noise3(x * 0.03, Z * 0.03, 1) - 0.5);
+        // Bake contact shadows into the sand mesh once at build time.
+        let shade = 1;
+        for (const rock of Wd.rocks) {
+          const d = Math.hypot((x - rock.x) * 0.78, Z - rock.Z) / rock.r;
+          shade *= 0.18 + 0.82 * J.sstep(0.6, 1.85, d);
+        }
+        const edge = Math.abs(J.sx(x, Z) / W - 0.5) * 2;
+        shade *= (1 - 0.72 * J.sstep(0.25, 1.05, edge)) * (1 - 0.62 * Z / D);
+        sandLight.push(shade, shade * 1.04, shade * 1.13);
         pos.push(x, -y, -Z); uvs.push(x / (220 * u), Z / (220 * u));
       }
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i, b = a + nx + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2)); g.setIndex(idx); g.computeVertexNormals();
-      scene.add(new T.Mesh(g, lam({ map: sandTex() })));
+      g.setAttribute('color', new T.Float32BufferAttribute(sandLight, 3));
+      scene.add(new T.Mesh(g, lam({ map: sandTex(), vertexColors: true })));
       // substrate seen through the front glass
       const sp = [], su = [], si = [], n = 60;
       for (let i = 0; i <= n; i++) { const x = J.lerp(-60, W + 60, i / n), y = J.floorY(x, 0); sp.push(x, -y, 1, x, -(H + 80), 1); su.push(x / 256, 0, x / 256, (H + 80 - y) / 256); }
@@ -674,7 +726,7 @@ void main(){
     // vallisneria
     built.vallisB = mkBlades(Wd.vallis.map((b) => {
       const g = 0.75 + Math.random() * 0.35;
-      return { x: b.x, y: -b.y, z: -b.Z, len: b.len, w: b.w * 1.15, tw: b.twist, ph: b.ph, lean: b.lean, curl: b.curl, sp: b.sp, col: [0.26 * g + Math.random() * 0.06, 0.5 * g + Math.random() * 0.1, 0.18 * g] };
+      return { x: b.x, y: -b.y, z: -b.Z, len: b.len, w: b.w * 2.3, tw: b.twist, ph: b.ph, lean: b.lean, curl: b.curl, sp: b.sp, col: [0.06 * g, 0.32 * g, 0.22 * g] };
     }), 12);
     // hairgrass
     const grass = [], grassOwner = [];
@@ -702,8 +754,8 @@ void main(){
       const az = (Math.random() - 0.5) * 1.6, h = Math.cos(l.ang), v = -Math.sin(l.ang);
       const dir = [h * Math.cos(az), v, h * Math.sin(az) * 0.9 + (Math.random() - 0.5) * 0.3];
       const k = l.shade;
-      const base = c.type === 'anubias' ? [0.14 * k, 0.34 * k, 0.16 * k] : [0.22 * k, 0.4 * k, 0.17 * k];
-      leafSets[c.type].push({ p: [c.x, -c.y, -c.Z], dir, len: l.len * (c.type === 'fern' ? 1.15 : 1.05), wid: l.wid * 1.05, ph: l.ph, flex: l.flex, stem: [0, 0, 0, 0], c1: base, c2: J.mix3(base, [0.3, 0.5, 0.22], 0.25) });
+      const base = c.type === 'anubias' ? [0.06 * k, 0.42 * k, 0.26 * k] : [0.24 * k, 0.54 * k, 0.12 * k];
+      leafSets[c.type].push({ p: [c.x, -c.y, -c.Z], dir, len: l.len * (c.type === 'fern' ? 1.15 : 1.05), wid: l.wid * 1.05, ph: l.ph, flex: l.flex, stem: [0, 0, 0, 0], c1: base, c2: J.mix3(base, [0.59, 0.81, 0.18], 0.68) });
       leafOwner[c.type].push(ci);
     }));
     (Wd.stems || []).forEach((c, ci) => c.stems.forEach((s) => {
@@ -712,7 +764,7 @@ void main(){
         const sl = k / nodes, az = k * 2.4 + side * Math.PI / 2;
         const tip = c.type === 'red' ? [0.78, 0.18, 0.14] : c.type === 'pink' ? [0.86, 0.42, 0.46] : [0.36, 0.66, 0.24];
         const low = c.type === 'green' ? [0.22, 0.42, 0.16] : [0.3, 0.42, 0.2];
-        leafSets.stem.push({ p: [s.x, -s.y, -s.Z], dir: [Math.cos(az) * 0.9, 0.35 + sl * 0.3, Math.sin(az) * 0.9], len: (c.type === 'green' ? 7 : 9) * u * (1.1 - sl * 0.4), wid: (c.type === 'green' ? 6 : 3.4) * u, ph: s.ph + k, flex: 0.2, stem: [s.h, sl, s.lean, 1 + s.ph], c1: low, c2: tip });
+        leafSets.stem.push({ p: [s.x, -s.y, -s.Z], dir: [Math.cos(az) * 0.9, 0.35 + sl * 0.3, Math.sin(az) * 0.9], len: (c.type === 'green' ? 15 : 18) * u * (1.1 - sl * 0.4), wid: (c.type === 'green' ? 10 : 8) * u, ph: s.ph + k, flex: 0.2, stem: [s.h, sl, s.lean, 1 + s.ph], c1: low, c2: tip });
         leafOwner.stem.push(ci);
       }
     }));
@@ -743,14 +795,14 @@ void main(){
 
     // ---------- fish ----------
     for (const sp of L.ORDER) {
-      const list = L.fish.filter((f) => f.sp === sp);
+      const list = L.stock.filter((f) => f.sp === sp);
       if (!list.length) continue;
       const S = L.SP[sp], model = fishModel(sp, S), n = list.length;
       const aWave = new T.InstancedBufferAttribute(new Float32Array(n * 4), 4), aTint = new T.InstancedBufferAttribute(new Float32Array(n * 3), 3);
       const tints = sp === 'guppy' ? [[1, 0.45, 0.18], [0.35, 0.6, 1], [1, 0.25, 0.32], [1, 0.86, 0.25], [0.65, 0.35, 1]] : null;
       list.forEach((f, i) => { const t = tints ? tints[(f.variant || 0) % tints.length] : [1 + f.hue * 0.04, 1, 1 - f.hue * 0.04]; aTint.setXYZ(i, t[0], t[1], t[2]); });
       for (const g of [model.body, model.fins]) { g.setAttribute('aWave', aWave); g.setAttribute('aTint', aTint); }
-      const bodyMat = patch(new T.MeshPhongMaterial({ map: fishTex(sp, S, false), emissiveMap: sp === 'neon' ? fishTex(sp, S, true) : null, emissive: sp === 'neon' ? 0xffffff : 0x000000, emissiveIntensity: sp === 'neon' ? 0.55 : 0, shininess: 90, specular: 0x8a8a8a }), { fish: true });
+      const bodyMat = patch(new T.MeshPhongMaterial({ map: fishTex(sp, S, false), emissiveMap: sp === 'neon' ? fishTex(sp, S, true) : null, emissive: sp === 'neon' ? 0xffffff : 0x000000, emissiveIntensity: sp === 'neon' ? 0.55 : 0, shininess: 52, specular: 0x64696f }), { fish: true, iris: S.cols.iris });
       const finMat = patch(new T.MeshPhongMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false, shininess: 30, specular: 0x333333 }), { fish: true });
       const body = new T.InstancedMesh(model.body, bodyMat, n), fins = new T.InstancedMesh(model.fins, finMat, n);
       body.frustumCulled = fins.frustumCulled = false; fins.renderOrder = 2;
@@ -762,7 +814,7 @@ void main(){
       const c = J.makeCanvas(64, 64), g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
       gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
       const pg = new T.PlaneGeometry(1, 1); pg.rotateX(-Math.PI / 2);
-      const sh = new T.InstancedMesh(pg, new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.5, fog: false }), L.fish.length);
+      const sh = new T.InstancedMesh(pg, new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, opacity: 0.5, fog: false }), L.stock.length);
       sh.frustumCulled = false; sh.renderOrder = 1; scene.add(sh); built.shadows = sh;
     }
     // shrimp and snails
@@ -825,12 +877,14 @@ uniform vec4 uBreath;
 float H(vec2 p){ return texture2D(uField, p).r - 0.5; }
 vec4 S(vec2 p){ return texture2D(uScene, vec2(p.x, 1.0 - p.y)); }
 float rays(vec2 uv){
-  float x = uv.x * uRes.x / uRes.y - uv.y * 0.38;
+  float x = ((uv.x - 0.34) * uRes.x / uRes.y - uv.y * 0.26) / (1.0 + uv.y * 0.68);
+  x += 0.016 * sin(12.0*x + 0.33*uTime);
   float r = pow(0.5 + 0.5 * sin(x * 6.0 + uTime * 0.18 + sin(x * 1.7 - uTime * 0.11) * 1.8), 5.0);
   r += 0.7 * pow(0.5 + 0.5 * sin(x * 11.0 - uTime * 0.13 + 1.3), 9.0);
   r += 0.5 * pow(0.5 + 0.5 * sin(x * 3.1 + uTime * 0.07 + 2.0), 3.0);
   float fall = 1.0 - smoothstep(uSurfB, 1.05, uv.y);
-  return r * fall * fall;
+  float lace = 0.5+0.5*sin(74.0*x+3.4*sin(39.0*x+uTime*0.32)+uTime*0.15);
+  return r * fall * fall * (0.64 + 0.25 * lace + 0.08 * sin(183.0*x-uTime*0.5));
 }
 void main(){
   vec2 sp = vec2(vUv.x, 1.0 - vUv.y);
@@ -859,14 +913,14 @@ void main(){
   }
   if (air > 0.0) {
     float yy = uv.y / max(sf, 0.001);
-    vec3 ac = uAir * (0.65 + 0.5 * (1.0 - yy)) + vec3(1.0, 0.97, 0.9) * smoothstep(0.035, 0.0, uv.y) * 0.25;
+    vec3 ac = uAir * vec3(0.06,0.22,0.28) * (0.65 + 0.35 * yy);
     col = mix(ac, col, sc.a);
   }
   float water = 1.0 - air;
   float depth = clamp((uv.y - uSurfB) / max(1.0 - uSurfB, 0.01), 0.0, 1.0);
   col = mix(col, uFog, (uFogAmt * (0.55 + 0.6 * depth) + (1.0 - uClar) * 0.16) * water);
   float onFloor = 1.0 - smoothstep(uFloorF - 0.004, uFloorF + 0.012, uv.y);
-  col += uRayCol * rays(uv) * uRay * 0.16 * water * onFloor;
+  col += uRayCol * rays(uv) * uRay * 0.26 * water * onFloor;
   float sl = clamp(-(g.x * 0.7 + g.y) * 6.0, -0.4, 0.6);
   col *= 1.0 + sl * 0.5 * water;
   vec3 n = normalize(vec3(-g * 26.0, 1.0));
@@ -883,7 +937,8 @@ void main(){
   vec4 gl = texture2D(uGlass, vec2(sp.x, 1.0 - sp.y));
   col = mix(col, gl.rgb, gl.a * uGlassA);
   vec2 v = (sp - 0.5) * vec2(1.0, 1.15);
-  col *= 1.0 - dot(v, v) * 0.42;
+  col *= 1.0 - dot(v, v) * 0.94;
+  col *= 1.0 - smoothstep(0.78, 1.06, sp.y) * 0.6;
   gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
 }`,
       depthTest: false, depthWrite: false,
@@ -905,7 +960,7 @@ void main(){
     U.uCaus.value = env.caus * o.caus * 0.9; U.uCausCol.value.set(env.causCol[0], env.causCol[1], env.causCol[2]);
     // haze grows with depth and murk; blackwater turns it tea-coloured
     const clar = set.clarity, black = set.blackwater || 0;
-    const fogC = J.mix3([0.12, 0.32, 0.34], [0.24, 0.17, 0.07], black);
+    const fogC = J.mix3([0.025, 0.19, 0.26], [0.24, 0.17, 0.07], black);
     scene.fog.color.setRGB(fogC[0], fogC[1], fogC[2]); U.uFogCol.value.set(fogC[0], fogC[1], fogC[2]);
     scene.fog.near = V.camDist + 20; scene.fog.far = V.camDist + V.D * (1.55 + clar * 0.9);
     U.uFogNear.value = scene.fog.near; U.uFogFar.value = scene.fog.far; U.uFogMax.value = 1;
@@ -920,6 +975,8 @@ void main(){
     // fish
     for (const sp in built.fish) {
       const B = built.fish[sp], aw = B.aWave.array;
+      B.body.visible = B.fins.visible = set.species.includes(sp);
+      if (!B.body.visible) continue;
       B.list.forEach((f, i) => {
         dummy.position.set(f.x, -f.y, -f.Z);
         dummy.rotation.set(-f.bend * 0.5, f.yaw, f.pitch, 'YZX');
@@ -938,6 +995,7 @@ void main(){
         dummy.position.set(f.x + (k * 0.6 + 0.08) * h * 0.4, -fy + 1.5, -f.Z); dummy.rotation.set(0, f.yaw, 0);
         const r = f.len * (0.9 + h / 300) * a; dummy.scale.set(r * (1 + k * 0.6), 1, r * 0.35); dummy.updateMatrix(); sh.setMatrixAt(i, dummy.matrix);
       });
+      sh.count = L.fish.length;
       sh.instanceMatrix.needsUpdate = true;
     }
     // shrimp & snails

@@ -220,18 +220,19 @@
     drawWaterTools(g, t);
   }
 
-  // the companion's name, shown for a moment near it (3D view)
-  let tag = null;
+  // Use one sharp, screen-space label for both renderers.
+  const tag = document.getElementById('nameTag');
   function nameTag() {
-    const c = J.life.companion;
-    if (!tag) tag = document.getElementById('nameTag');
-    if (!tag) return;
-    const show = c && c.nameT > 0 && J.settings.name;
-    if (!show) { if (tag.style.opacity !== '0') tag.style.opacity = '0'; return; }
-    const z = J.zoom, sx = J.sx(c.x, c.Z), sy = J.sy(c.y, c.Z) - c.len * J.pz(c.Z) * 0.6 - 10;
-    if (tag.textContent !== J.settings.name) tag.textContent = J.settings.name;
-    tag.style.transform = 'translate(' + (z.x + (sx - z.x) * z.z).toFixed(1) + 'px,' + (z.y + (sy - z.y) * z.z).toFixed(1) + 'px) translate(-50%,-100%)';
-    tag.style.opacity = String(Math.min(1, c.nameT) * 0.9);
+    const f = J.life.touched || J.life.companion;
+    const time = f && (J.life.touched ? f.visit : f.nameT);
+    const name = f && ((f.companion && J.settings.name) || (J.life.touched && J.life.names[f.sp]));
+    if (!name || time <= 0 || J.mode.still) { tag.style.opacity = '0'; return; }
+    if (tag.textContent !== name) tag.textContent = name;
+    const z = J.zoom, s = J.life.toScreen(f);
+    const x = J.clamp(z.x + (s.x - z.x) * z.z, 96, J.view.W - 96);
+    const y = z.y + (s.y - z.y - f.len * J.pz(f.Z) * 0.45) * z.z - 10;
+    tag.style.transform = 'translate(' + x + 'px,' + Math.max(36, y) + 'px) translate(-50%,-100%)';
+    tag.style.opacity = String(Math.min(1, time));
   }
 
   // ---------- loop ----------
@@ -261,11 +262,11 @@
     };
     fx.glassA += (fx.glassTarget - fx.glassA) * Math.min(1, dt * (fx.glassTarget > fx.glassA ? 1.6 : 0.05));
     o.glassA = fx.glassA;
+    nameTag();
     let p2;
     if (J.three3d) {
       p2 = performance.now();
       J.s3d.render(o);
-      nameTag();
     } else {
       drawScene(t);
       p2 = performance.now();

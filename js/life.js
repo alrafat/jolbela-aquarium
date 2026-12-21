@@ -78,40 +78,92 @@
   L.SP = SP;
   L.ORDER = ['neon', 'ember', 'rummy', 'harlequin', 'guppy', 'rainbow', 'gourami', 'cory'];
 
+  L.names = {
+    neon: 'Neon tetra', ember: 'Ember tetra', rummy: 'Rummy-nose tetra',
+    harlequin: 'Harlequin rasbora', guppy: 'Fancy guppy', rainbow: 'Boesemani rainbowfish',
+    gourami: 'Honey gourami', cory: 'Corydoras',
+  };
+  // Keep the other schools in reserve so a selection never resets the tank.
+  L.selectSpecies = (selection) => {
+    const enabled = L.ORDER.filter(sp => Array.isArray(selection) && selection.includes(sp));
+    J.settings.species = enabled.length ? enabled : L.ORDER.slice();
+    L.fish = L.stock.filter(f => J.settings.species.includes(f.sp));
+    L.companion = L.fish.find(f => f.companion);
+    if (!L.fish.includes(L.touched)) L.touched = null;
+  };
+
+  L.touchFish = (f, x, y) => {
+    L.touched = f;
+    f.visit = 4;
+    f.visitSide = Math.cos(f.yaw) >= 0 ? -1 : 1;
+    f.touchX = x; f.touchY = y;
+    f.pend = f.flee = f.rest = 0;
+    f.gape = 0.35;
+    L.bubblesAtScreen(x, y, 3, f.Z);
+    if (f.companion) J.settings.trust = Math.min(1, J.settings.trust + 0.02);
+  };
+
+  // Sample several positions in each species' preferred water layer. Leave
+  // space for silhouettes at the front glass, even between different schools.
+  function spawn(S, Z, len) {
+    const V = J.view;
+    let best, score = -1;
+    for (let trial = 0; trial < 20; trial++) {
+      const sx = V.W * J.rand(0.09, 0.91);
+      const x = J.ux(sx, Z), yf = J.rand(S.depth[0], S.depth[1]);
+      const floor = J.floorY(x, Z);
+      const y = S.bottom ? floor - len * S.bot[6] : J.lerp(J.surfY(), floor, yf);
+      const sy = J.sy(y, Z);
+      let space = 2;
+      for (const other of L.fish) {
+        const pt = toScreen(other);
+        const span = len * J.pz(Z) + other.len * J.pz(other.Z);
+        space = Math.min(space, Math.hypot(sx - pt.x, 2.4 * (sy - pt.y)) / span);
+      }
+      if (S === SP.gourami) space *= 1 - Math.abs(sx / V.W - 0.5);
+      if (space > score) { best = { x, y, yf }; score = space; }
+      if (score > 0.88) break;
+    }
+    return best;
+  }
+
   // ---------- population ----------
   L.populate = () => {
     const V = J.view, D = V.D, u = V.u;
     L.fish.length = 0; L.shrimp.length = 0; L.snails.length = 0; L.parts.length = 0; L.flies.length = 0;
     const area = J.clamp((V.W * V.H) / (390 * 844), 0.6, 1.6), q = J.qualityMul();
     const pop = { calm: 0.65, lively: 1, busy: 1.4 }[J.settings.population] || 1;
-    const k = area * pop;
+    const k = area * pop * (V.portrait ? 0.56 : 0.65);
     const counts = { neon: Math.round(10 * k), ember: Math.round(9 * k), rummy: Math.round(8 * k), harlequin: Math.round(6 * k), guppy: Math.round(5 * k), rainbow: Math.max(2, Math.round(3 * k)), gourami: 1, cory: Math.round(6 * Math.min(k, 1.4)) };
     for (const sp in counts) {
       const S = SP[sp];
       for (let i = 0; i < counts[sp]; i++) {
-        const Z = D * J.rand(0.15, 0.85);
-        const x = J.ux(V.W * J.rand(0.15, 0.85), Z);
-        const yf = J.rand(S.depth[0], S.depth[1]);
-        const y = J.surfY() + (J.floorY(x, Z) - J.surfY()) * yf;
+        const Z = D * (sp === 'gourami' ? 0.12 : J.rand(0.12, 0.88 - 0.56 * J.settings.proximity));
+        const baseLen = S.len * u * V.fishK * J.rand(0.9, 1.1);
+        const len = baseLen * J.settings.fishSize;
+        const { x, y, yf } = spawn(S, Z, len);
         const f = {
-          kind: 'fish', id: nextId++, sp, S, x, y: S.bottom ? J.floorY(x, Z) - 8 : y, Z,
+          kind: 'fish', id: nextId++, sp, S, x, y, Z,
           vx: J.rand(-20, 20), vy: 0, vz: J.rand(-5, 5), yaw: Math.random() < 0.5 ? 0 : Math.PI, pitch: 0, bend: 0,
-          ph: Math.random() * 6.28, amp: 0.06, len: S.len * u * V.fishK * J.rand(0.9, 1.1),
+          ph: Math.random() * 6.28, amp: 0.06, baseLen, len,
           cur: J.rand(S.cur[0], S.cur[1]), sens: J.rand(S.sens[0], S.sens[1]), soc: S.soc * J.rand(0.8, 1.1),
           spd: J.rand(S.spd[0], S.spd[1]) * u, restK: J.rand(0.2, 1), yf,
           flee: 0, fdx: 0, fdy: 0, fdz: 0, fturn: 0, pend: 0, pendX: 0, pendY: 0, pendS: 0,
           wx: x, wy: y, wz: Z, wt: 0, rest: 0, full: J.rand(0, 0.3), gape: 0, att: false, orb: Math.random() * 6.28,
           state: 'wander', stateT: J.rand(4, 10), nameT: 0, fin: Math.random() * 6.28, forage: 0, air: J.rand(60, 200), hue: J.rand(-1, 1),
         };
+        f.vx = Math.cos(f.yaw) * f.spd;
         if (sp === 'cory') {
           f.spots = [];
           for (let k = 0; k < 16; k++) f.spots.push([J.rand(0.15, 0.75), J.rand(-0.5, 0.7), J.rand(0.012, 0.025)]);
         }
-        if (sp === 'gourami') { f.companion = true; L.companion = f; }
+        if (sp === 'gourami') f.companion = true;
         if (sp === 'guppy') f.variant = i % 5;
         L.fish.push(f);
       }
     }
+    L.stock = L.fish;
+    L.selectSpecies(J.settings.species);
     // shrimp: some walk on the sand, some on the wood, two hide in the moss
     const perches = J.world.perches;
     for (let i = 0; i < 6; i++) {
@@ -185,11 +237,15 @@
     let best = null, bz = 1e9;
     for (const f of L.fish) {
       const p = J.pz(f.Z), s = toScreen(f), len = f.len * p;
-      const cy = Math.cos(f.yaw), fx = cy * Math.cos(f.pitch), fy = -Math.sin(f.pitch) - TILT * Math.cos(f.pitch) * Math.sin(f.yaw);
+      // Project the longitudinal axis with the same perspective as the model.
+      const cp = Math.cos(f.pitch), dz = cp * Math.sin(f.yaw);
+      const fx = Math.cos(f.yaw) * cp - (J.three3d ? (s.x - J.view.cx) * dz / J.view.camDist : 0);
+      const fy = -Math.sin(f.pitch) - (J.three3d ? (s.y - J.view.cy) / J.view.camDist : TILT) * dz;
       const fl = Math.hypot(fx, fy) || 1;
       const ax = fx / fl, ay = fy / fl, dx = sx - s.x, dy = sy - s.y;
       const along = dx * ax + dy * ay, across = -dx * ay + dy * ax;
-      const rx = Math.max(len * 0.55 * fl, len * 0.12) + 9, ry = len * 0.24 + 9;
+      const rx = Math.max(len * (along < 0 ? 0.5 + f.S.tail : 0.52) * fl, len * 0.12) + 10;
+      const ry = len * (along < -len * 0.45 && f.sp === 'guppy' ? 0.46 : f.S.top[6]) + 10;
       if ((along * along) / (rx * rx) + (across * across) / (ry * ry) < 1 && f.Z < bz) { bz = f.Z; best = f; }
     }
     return best;
@@ -263,6 +319,10 @@
     const V = J.view, D = V.D, env = J.env, fg = L.finger;
     const act = env.act * (fg.stillness ? 0.62 : 1) * (J.reducedMotion ? 0.75 : 1);
     const surf = J.surfY();
+    if (L.touched) {
+      L.touched.visit -= dt;
+      if (L.touched.visit <= 0) L.touched = null;
+    }
     // finger in world space, just behind the glass
     fing.Z = D * 0.1; fing.x = J.ux(fg.sx, fing.Z); fing.y = J.clamp(J.uy(fg.sy, fing.Z), surf + 18, J.floorY(fing.x, fing.Z) - 12);
     if (fg.down && fg.still > 2.0) {
@@ -272,7 +332,8 @@
     } else if (!fg.down || fg.speed > 420) { for (const f of L.fish) f.att = false; fg.attractT = 0; }
 
     // school targets drift through the open middle
-    for (const sp of ['neon', 'harlequin', 'cory']) {
+    for (const sp of J.settings.species) {
+      if (!SP[sp].school) continue;
       let s = L.schools[sp];
       if (!s || (s.t -= dt) <= 0) {
         const S = SP[sp], Z = D * J.rand(0.15, 0.75), x = J.ux(V.W * J.rand(0.15, 0.85), Z);
@@ -306,6 +367,7 @@
     const floorY = J.floorY(f.x, f.Z);
     const span = floorY - surf;
     let Ts = f.spd * act * (0.85 + 0.3 * J.noise(t * 0.2 + f.id * 3.1));
+    f.len = J.lerp(f.len, f.baseLen * J.settings.fishSize, Math.min(1, dt * 9));
     f.stateT -= dt; f.wt -= dt;
     if (f.pend > 0 && (f.pend -= dt) <= 0) L.startle(f, f.pendX, f.pendY, f.pendS, false);
 
@@ -333,6 +395,8 @@
     let tx = f.wx, ty = f.wy, tz = f.wz, seekK = 1.0;
     let faceFinger = false;
 
+    const near = J.settings.proximity;
+    tz = J.lerp(tz, D * 0.1, near * 0.95);
     // food
     if (L.food.length && f.full < 0.85 && f.flee <= 0) {
       let best = null, bd = 260 * u;
@@ -373,14 +437,43 @@
       }
     }
 
+    // A gentle tap brings this fish forward. Follow a slow finger at nose distance.
+    if (L.touched === f) {
+      if (f.flee > 0) L.touched = null;
+      else {
+        if (fg.down && fg.speed < 420) {
+          f.touchX = fg.sx; f.touchY = fg.sy; f.visit = 4;
+        }
+        tz = D * 0.07;
+        const offset = f.touchX < V.W * 0.2 ? 1 : f.touchX > V.W * 0.8 ? -1 : f.visitSide;
+        tx = J.ux(f.touchX, tz) + offset * f.len * 0.52;
+        ty = S.bottom ? floorY - f.len * 0.13 : J.uy(f.touchY, tz);
+        seekK = 4;
+        Ts = Math.min(f.spd * 2.5, Math.hypot(tx - f.x, ty - f.y, tz - f.Z) * 2);
+        faceFinger = fg.down && Ts < f.spd;
+        f.rest = 0;
+      }
+    }
+
     // seek target
     {
       let dx = tx - f.x, dy = ty - f.y, dz = tz - f.Z; const d = Math.hypot(dx, dy, dz) || 1;
       const sp = Math.min(Ts, d * 1.5);
       ax += ((dx / d) * sp - f.vx) * 0.9 * seekK; ay += ((dy / d) * sp - f.vy) * 0.9 * seekK; az += ((dz / d) * sp * 0.7 - f.vz) * 0.9 * seekK;
     }
+    // Short-range avoidance across species. Use an ellipsoid so schools
+    // can pass above and below one another without intersecting.
+    for (const o of L.fish) {
+      if (o === f) continue;
+      const r = (f.len + o.len) * 0.62;
+      const dx = f.x - o.x, dy = (f.y - o.y) * 2.2, dz = (f.Z - o.Z) * 2.8;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 >= r * r || d2 < 0.001) continue;
+      const d = Math.sqrt(d2), force = 180 * (1 - d / r) / d;
+      ax += dx * force; ay += dy * force; az += dz * force;
+    }
     // schooling
-    if (S.soc > 0) {
+    if (S.soc > 0 && f !== L.touched) {
       let cx = 0, cy = 0, cz = 0, avx = 0, avy = 0, avz = 0, n = 0, sx = 0, sy = 0, sz = 0;
       const R = f.len * 4.5, sep = f.len * 1.15;
       for (const o of L.fish) {
@@ -405,6 +498,9 @@
       const d = Math.hypot(dx, dy, dz) || 1;
       if (d < m) { const k = ((m - d) / m) * 420; ax += (dx / d) * k; ay += (dy / d) * k; az += (dz / d) * k; }
     }
+    // Keep a channel near the glass without snapping fish out of their schools.
+    if (near && !L.food.length && f.flee <= 0)
+      az -= Math.max(0, f.Z - D * (0.94 - 0.76 * near)) * 2.5;
     // walls, surface, floor
     const xl = J.ux(26, f.Z), xr = J.ux(V.W - 26, f.Z), m = 50;
     if (f.x < xl + m) ax += (xl + m - f.x) * 3;
@@ -441,10 +537,12 @@
     f.x += f.vx * dt; f.y += f.vy * dt; f.Z += f.vz * dt;
     // never leave the water, the glass or the visible tank
     f.Z = J.clamp(f.Z, 0.05 * D, 0.95 * D);
-    const xl2 = J.ux(6, f.Z), xr2 = J.ux(V.W - 6, f.Z);
+    const pad = Math.min(V.W * 0.32, f.len * J.pz(f.Z) * 0.54);
+    const xl2 = J.ux(pad, f.Z), xr2 = J.ux(V.W - pad, f.Z);
     if (f.x < xl2) { f.x = xl2; f.vx = Math.abs(f.vx) * 0.3; }
     if (f.x > xr2) { f.x = xr2; f.vx = -Math.abs(f.vx) * 0.3; }
-    const fy2 = J.floorY(f.x, f.Z) - (S.bottom ? 4 : 8) * u, ty2 = J.surfY() + 10 * u;
+    const fy2 = J.floorY(f.x, f.Z) - Math.max(4 * u, f.len * S.bot[6]);
+    const ty2 = Math.min(fy2, surf + Math.max(10 * u, f.len * (S.top[6] + 0.08)));
     if (f.y > fy2) { f.y = fy2; if (f.vy > 0) f.vy *= -0.2; }
     if (f.y < ty2) { f.y = ty2; if (f.vy < 0) f.vy *= -0.2; }
 
@@ -690,7 +788,7 @@
     for (let i = 0; i < n; i++) {
       const tt = i / (n - 1), uu = tt - 0.5;
       const env = 0.12 + 0.88 * Math.pow(1 - tt, 2);
-      const lat = f.amp * env * Math.sin(f.ph - tt * 3.6) + f.bend * (0.5 - tt) * (0.5 - tt) * 0.9;
+      const lat = f.amp * env * Math.sin(f.ph - (1 - tt) * 3.6) + f.bend * (0.5 - tt) * (0.5 - tt) * 0.9;
       X[i] = ox + (fx * uu + sx_ * lat) * s;
       Y[i] = oy + (fy * uu + sy_ * lat) * s;
     }
@@ -709,13 +807,15 @@
     }
     const at = (i, v) => [CX[i] + NX[i] * WW[i] * v, CY[i] + NY[i] * WW[i] * v];
     const C = S.cols;
-    const finC = fogca(C.fin, hz, f.sp === 'gourami' ? 0.55 : 0.42);
+    const guppy = f.sp === 'guppy';
+    const fan = guppy ? [[255,133,54],[67,159,255],[255,67,88],[254,209,54],[174,105,251]][f.variant] : C.fin;
+    const finC = fogca(fan, hz, guppy ? 0.82 : 0.57);
 
     // --- caudal fin ---
     {
       const flap = f.amp * 2.4 * Math.sin(f.ph - 3.9), cf = Math.cos(flap), sf = Math.sin(flap);
       const bx = (-fx * cf + sx_ * sf) * S.tail * s, by = (-fy * cf + sy_ * sf) * S.tail * s;
-      const spread = (S.tail * 0.55) * s, tX = X[0], tY = Y[0];
+      const spread = S.tail * (guppy ? 0.82 : 0.55) * s, tX = X[0], tY = Y[0];
       g.fillStyle = finC;
       g.beginPath();
       g.moveTo(tX + ux * s * 0.03, tY + uy * s * 0.03);
@@ -724,7 +824,17 @@
       g.lineTo(tX + bx - ux * spread, tY + by - uy * spread);
       g.quadraticCurveTo(tX + bx * 0.6 - ux * spread * 0.5, tY + by * 0.6 - uy * spread * 0.5, tX - ux * s * 0.03, tY - uy * s * 0.03);
       g.closePath(); g.fill();
-      if (f.sp === 'neon' || f.sp === 'harlequin') { g.strokeStyle = fogca(f.sp === 'neon' ? [235, 240, 245] : [240, 120, 90], hz, 0.3); g.lineWidth = 0.6; g.stroke(); }
+      g.strokeStyle = fogca(fan, hz, 0.56); g.lineWidth = 0.65; g.stroke();
+      g.save(); g.clip();
+      for (let ray = -5; ray <= 5; ray++) {
+        const dy = spread * ray / 5;
+        const stripe = f.sp === 'rummy' && ray % 3 === 0;
+        g.strokeStyle = stripe ? '#242332' : 'rgba(255,248,211,.4)';
+        g.lineWidth = stripe ? s * 0.04 : s * 0.009;
+        g.beginPath(); g.moveTo(tX, tY); g.lineTo(tX + bx + ux * dy, tY + by + uy * dy); g.stroke();
+      }
+      g.restore();
+
     }
     // --- dorsal + anal fins ---
     const fin = (i0, i1, height, sign, sway) => {
@@ -773,6 +883,13 @@
       const glint = 0.75 + 0.25 * Math.sin(t * 1.7 + f.id + f.yaw * 2);
       line(2, 9, 0.22, 0.11, fogca([40, 150, 255], hz, 0.45 * glint));
       line(2, 9, 0.22, 0.055, fogca([120, 230, 255], hz, 0.95 * glint));
+    } else if (f.sp === 'rummy') {
+      line(8, 10, 0, 0.28, fogca([228, 35, 49], hz, 0.94));
+    } else if (f.sp === 'rainbow') {
+      line(0, 4, 0, 0.52, fogca([250, 167, 43], hz, 0.96));
+      line(5, 10, 0, 0.48, fogca([72, 104, 220], hz, 0.65));
+    } else if (guppy) {
+      line(0, 4, 0, 0.18, fogca(fan, hz, 0.8));
     } else if (f.sp === 'harlequin') {
       g.fillStyle = fogca([24, 18, 28], hz, 0.92);
       const a = at(6, 0.62), b = at(6, -0.62), c = at(1, -0.05), d = at(1, 0.22);
@@ -837,14 +954,6 @@
     // mouth
     if (f.gape > 0) { g.fillStyle = 'rgba(20,10,10,0.8)'; g.beginPath(); g.arc(nose[0], nose[1], s * 0.022 * Math.sin((f.gape / 0.35) * Math.PI) + 0.4, 0, 6.283); g.fill(); }
 
-    // name, for a moment
-    if (f.companion && f.nameT > 0 && J.settings.name) {
-      g.globalAlpha = Math.min(1, f.nameT) * 0.85;
-      g.font = '500 ' + Math.round(12 * J.view.u) + 'px "Hind Siliguri", system-ui, sans-serif';
-      g.textAlign = 'center'; g.fillStyle = 'rgba(255,246,226,0.95)';
-      g.fillText(J.settings.name, ox, oy - s * 0.55 - 6);
-      g.globalAlpha = 1;
-    }
   };
 
   L.drawShrimp = (g, s, t) => {

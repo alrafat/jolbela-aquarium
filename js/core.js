@@ -31,6 +31,7 @@
     mood: 'afternoon', autoMood: false, soundOn: false, volume: 0.6, haptics: true,
     quality: J.coarse ? 'balanced' : 'high', name: '', trust: 0.2,
     clarity: 0.75, filter: 0.4, bubbles: 0.5,
+    fishSize: 1.7, proximity: 0.55, species: null,
     population: 'lively', plants: 'natural', food: 'flakes', blackwater: 0, brightness: 1, drift: false, ambience: 0.8, effects: 0.8,
   };
   let saved = {};
@@ -47,7 +48,7 @@
   // spec = sparkle of moving water; act = fish activity; amb = ambience loudness.
   J.MOODS = {
     morning:   { tint: [1.03, 1.0, 0.9],  expo: 1.0,  fog: [0.62, 0.72, 0.64], fogAmt: 0.16, caus: 0.55, causCol: [1.0, 0.9, 0.68], ray: 0.6,  rayCol: [1.0, 0.88, 0.62], spec: 0.8, specCol: [1.0, 0.95, 0.85], air: [0.55, 0.55, 0.5],  act: 0.9,  amb: 1.0, shadow: 0.25, rain: 0, fire: 0, thunder: 0, glowParticles: 0 },
-    afternoon: { tint: [1.0, 1.02, 1.0],  expo: 1.08, fog: [0.22, 0.44, 0.44], fogAmt: 0.05, caus: 0.8,  causCol: [0.95, 1.0, 0.94], ray: 0.34, rayCol: [0.9, 1.0, 0.95], spec: 0.85, specCol: [1.0, 1.0, 1.0], air: [0.6, 0.62, 0.6],  act: 1.0,  amb: 1.0, shadow: 0.1, rain: 0, fire: 0, thunder: 0, glowParticles: 0 },
+    afternoon: { tint: [1.0, 1.02, 1.0],  expo: 1.08, fog: [0.04, 0.32, 0.41], fogAmt: 0.05, caus: 0.8,  causCol: [0.95, 1.0, 0.94], ray: 0.64, rayCol: [0.9, 1.0, 0.95], spec: 0.85, specCol: [1.0, 1.0, 1.0], air: [0.6, 0.62, 0.6],  act: 1.0,  amb: 1.0, shadow: 0.1, rain: 0, fire: 0, thunder: 0, glowParticles: 0 },
     golden:    { tint: [1.14, 0.94, 0.7], expo: 1.0,  fog: [0.48, 0.32, 0.16], fogAmt: 0.12, caus: 0.7,  causCol: [1.0, 0.74, 0.38], ray: 0.72, rayCol: [1.0, 0.68, 0.32], spec: 0.9, specCol: [1.0, 0.8, 0.5],  air: [0.6, 0.45, 0.3], act: 0.88, amb: 0.95, shadow: 0.85, rain: 0, fire: 0, thunder: 0, glowParticles: 0 },
     monsoon:   { tint: [0.8, 0.88, 0.97], expo: 0.86, fog: [0.3, 0.38, 0.45], fogAmt: 0.17, caus: 0.22, causCol: [0.8, 0.9, 1.0],  ray: 0.07, rayCol: [0.8, 0.88, 1.0],  spec: 1.0, specCol: [0.85, 0.92, 1.0], air: [0.34, 0.38, 0.42], act: 0.82, amb: 0.9, shadow: 0.0, rain: 1, fire: 0, thunder: 1, glowParticles: 0 },
     midnight:  { tint: [0.42, 0.56, 0.92], expo: 0.86, fog: [0.03, 0.07, 0.17], fogAmt: 0.24, caus: 0.16, causCol: [0.6, 0.75, 1.0],  ray: 0.14, rayCol: [0.55, 0.7, 1.0],  spec: 1.1, specCol: [0.8, 0.88, 1.0], air: [0.1, 0.13, 0.22], act: 0.55, amb: 0.6, shadow: 0.0, rain: 0, fire: 0, thunder: 0, glowParticles: 0 },
@@ -95,7 +96,7 @@
     V.k = V.portrait ? 0.32 : 0.42;
     V.D = Math.min(W, H) * 0.9;
     V.camDist = (V.D * (1 - V.k)) / V.k;
-    V.surf0 = H * 0.045; V.floor = H * 0.915; V.slope = H * 0.05;
+    V.surf0 = H * 0.012; V.floor = H * 0.975; V.slope = H * 0.05;
     V.u = J.clamp(Math.sqrt(W * H) / 600, 0.72, 1.7);
     V.fishK = V.portrait ? 1.3 : W < 900 ? 1.15 : 1.0;
   };

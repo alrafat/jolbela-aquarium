@@ -1,23 +1,49 @@
-/* Jolbela · ui: one quiet button that opens a small toolbar and its panels; everything fades when idle */
+/* Jolbela · ui: aquarium toolbar and panels */
 (function () {
   'use strict';
   const J = window.J;
   const UI = (J.ui = {});
   const $ = (id) => document.getElementById(id);
-  let idleT = null, panel = null, feedT = null, levelDragging = false;
+  let panel = null, feedT = null, levelDragging = false;
 
   const SW = { morning: '#d9c08a', afternoon: '#7fc4b4', golden: '#e0a050', monsoon: '#7f93a6', midnight: '#334d8c', firefly: '#a6d96a' };
 
   UI.init = () => {
-    const fab = $('fab'), bar = $('bar');
-    if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) bar.querySelector('[data-a=full]').remove();
+    if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) document.querySelector('[data-a=full]').remove();
+    for (const el of [$('bar'), $('header')]) {
+      el.addEventListener('click', e => {
+        const b = e.target.closest('[data-a]');
+        if (b) act(b.dataset.a);
+      });
+    }
 
-    fab.addEventListener('click', () => { if (bar.classList.contains('open')) closeAll(); else openBar(); });
-    bar.addEventListener('click', (e) => {
-      const b = e.target.closest('button'); if (!b) return;
-      act(b.dataset.a); poke();
+    // Reuse the canvas renderer for portraits, independent of the WebGL camera.
+    const L = J.life;
+    for (const sp of L.ORDER) {
+      const b = document.createElement('button');
+      b.dataset.sp = sp;
+      const portrait = J.makeCanvas(144, 88);
+      const sample = L.stock.find(f => f.sp === sp);
+      L.drawFish(portrait.getContext('2d'), {
+        ...sample, x: 84, y: 42, Z: 0, yaw: 0, pitch: 0, amp: 0, len: sp === 'guppy' ? 75 : 94,
+      }, 0);
+      b.append(portrait, L.names[sp]);
+      b.addEventListener('click', () => {
+        const list = J.settings.species;
+        L.selectSpecies(list.includes(sp) ? list.filter(k => k !== sp) : [...list, sp]);
+        J.save(); UI.refresh();
+      });
+      $('species').append(b);
+    }
+    $('allFish').addEventListener('click', () => {
+      L.selectSpecies(L.ORDER); J.save(); UI.refresh();
     });
-    for (const p of document.querySelectorAll('.panel')) { p.addEventListener('pointerdown', poke); p.addEventListener('input', poke); }
+    for (const key of ['fishSize', 'proximity']) {
+      $(key).addEventListener('input', e => {
+        J.settings[key] = +e.target.value;
+        J.save(); refreshFish();
+      });
+    }
 
     // sound
     $('snd').addEventListener('click', () => {
@@ -44,7 +70,7 @@
     lv.addEventListener('input', (e) => { levelDragging = true; J.setWaterTarget(+e.target.value); });
     lv.addEventListener('change', () => { levelDragging = false; });
     const hold = $('hold');
-    const hOn = (e) => { e.preventDefault(); J.waterChange.auto = null; J.waterChange.hold = true; hold.classList.add('on'); poke(); };
+    const hOn = (e) => { e.preventDefault(); J.waterChange.auto = null; J.waterChange.hold = true; hold.classList.add('on'); };
     const hOff = () => { if (J.waterChange.hold) { J.waterChange.hold = false; J.waterChange.target = J.view.level; } hold.classList.remove('on'); };
     hold.addEventListener('pointerdown', hOn); hold.addEventListener('pointerup', hOff); hold.addEventListener('pointercancel', hOff); hold.addEventListener('pointerleave', hOff);
     hold.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') hOn(e); });
@@ -70,45 +96,45 @@
     nm.addEventListener('keydown', (e) => { if (e.key === 'Enter') nm.blur(); });
 
     // stillness: the corner brings the controls back
-    $('corner').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setStill(false); openBar(); });
+    $('corner').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); setStill(false); });
 
     addEventListener('keydown', (e) => {
       if (e.target && e.target.tagName === 'INPUT' && e.target.type === 'text') return;
-      if (e.key === 'Escape') { if (J.mode.still) setStill(false); closeAll(); }
+      if (e.key === 'Escape') { if (J.mode.still) setStill(false); showPanel(null); setFeed(false); J.mode.glass = false; J.glassMode(false); UI.refresh(); }
     });
     UI.refresh();
-    dimLater();
   };
 
-  function openBar() {
-    $('bar').classList.add('open'); $('fab').classList.add('open'); $('fab').classList.remove('dim'); $('fab').setAttribute('aria-expanded', 'true');
-    poke();
+  UI.touchedWater = () => { if (panel) showPanel(null); };
+
+  function refreshFish() {
+    const s = J.settings;
+    $('fishSize').value = s.fishSize;
+    $('proximity').value = s.proximity;
+    $('sizeValue').value = s.fishSize.toFixed(1) + '×';
+    $('nearValue').value = Math.round(s.proximity * 100) + '%';
+    for (const b of $('species').children) {
+      const selected = s.species.includes(b.dataset.sp);
+      b.setAttribute('aria-pressed', selected);
+      b.disabled = selected && s.species.length === 1;
+    }
   }
-  function closeAll() {
-    $('bar').classList.remove('open'); $('fab').classList.remove('open'); $('fab').setAttribute('aria-expanded', 'false');
-    showPanel(null);
-    dimLater();
-  }
-  function dimLater() { clearTimeout(idleT); idleT = setTimeout(() => $('fab').classList.add('dim'), 4000); }
-  function poke(ms) {
-    clearTimeout(idleT);
-    $('fab').classList.remove('dim');
-    idleT = setTimeout(() => { if (document.activeElement && document.activeElement.id === 'name') { poke(); return; } closeAll(); }, typeof ms === 'number' ? ms : panel ? 12000 : 6000);
-  }
-  UI.touchedWater = () => { if ($('bar').classList.contains('open') && !panel) poke(2500); else if (panel) poke(5000); };
 
   function showPanel(id) {
     panel = id;
     for (const p of document.querySelectorAll('.panel')) p.classList.toggle('open', p.id === id);
     for (const b of document.querySelectorAll('#bar [data-a]')) {
-      const a = b.dataset.a, pid = { sound: 'p-sound', water: 'p-water', mood: 'p-mood', set: 'p-set' }[a];
-      if (pid) b.classList.toggle('on', pid === id);
+      const a = b.dataset.a, pid = { fish: 'p-fish', sound: 'p-sound', water: 'p-water', mood: 'p-mood', set: 'p-set' }[a];
+      if (pid) { b.classList.toggle('on', pid === id); b.setAttribute('aria-expanded', pid === id); }
       if (a === 'feed') b.classList.toggle('on', J.mode.feed);
     }
   }
 
   function act(a) {
-    if (a === 'sound' || a === 'water' || a === 'mood' || a === 'set') {
+    if (a === 'fish') {
+      J.mode.glass = false; J.glassMode(false); setFeed(false);
+    }
+    if (a === 'fish' || a === 'sound' || a === 'water' || a === 'mood' || a === 'set') {
       const id = 'p-' + a; showPanel(panel === id ? null : id);
       return;
     }
@@ -142,6 +168,7 @@
   }
 
   UI.refresh = () => {
+    refreshFish();
     const s = J.settings, bar = $('bar');
     const snd = bar.querySelector('[data-a=sound]');
     snd.querySelector('.mute').style.display = J.audio.on ? 'none' : '';

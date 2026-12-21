@@ -63,9 +63,9 @@
         grow(px, py, pz, a + 0.55, len * 0.34, r * 0.36, depth - 1);
       }
     }
-    const bx = W * (V.portrait ? 0.34 : 0.33), bz = D * 0.47, by = J.floorY(bx, bz) - 8 * u;
+    const bx = W * (V.portrait ? 0.26 : 0.19), bz = D * 0.47, by = J.floorY(bx, bz) - 8 * u;
     const trunkLen = Math.min(H * 0.5, (V.floor - V.surf0) * 0.62);
-    const tr = (V.portrait ? 17 : 15) * u;
+    const tr = (V.portrait ? 21 : 25) * u;
     grow(bx, by, bz, -1.0, trunkLen, tr, 2);
     grow(bx, by, bz, -2.2, trunkLen * 0.55, tr * 0.7, 1);
     grow(bx + 4, by + 3, bz - D * 0.04, Math.PI - 0.1, W * (V.portrait ? 0.3 : 0.22), tr * 0.75, 1);
@@ -86,7 +86,7 @@
     // ---------- stones ----------
     const rockDefs = V.portrait
       ? [[0.74, 0.58, 0.075, 1], [0.86, 0.4, 0.05, 1], [0.6, 0.3, 0.033, 0], [0.16, 0.28, 0.048, 1], [0.44, 0.18, 0.026, 0], [0.1, 0.62, 0.06, 1], [0.9, 0.72, 0.045, 0]]
-      : [[0.72, 0.56, 0.085, 1], [0.84, 0.4, 0.055, 1], [0.62, 0.3, 0.036, 0], [0.17, 0.3, 0.05, 1], [0.45, 0.2, 0.028, 0], [0.08, 0.64, 0.07, 1], [0.93, 0.74, 0.05, 0]];
+      : [[0.79, 0.56, 0.125, 1], [0.88, 0.4, 0.09, 1], [0.68, 0.3, 0.052, 0], [0.17, 0.3, 0.08, 1], [0.32, 0.2, 0.038, 0], [0.08, 0.64, 0.13, 1], [0.96, 0.61, 0.12, 0]];
     for (const [fx, fz, fr, mossy] of rockDefs) {
       const Z = fz * D, x = J.ux(fx * W, Z), r = fr * big;
       const cy = J.floorY(x, Z) - r * 0.5;
@@ -107,10 +107,10 @@
       let f = side < 0.42 ? R() * R() * 0.38 : side < 0.86 ? 1 - R() * R() * 0.38 : 0.3 + R() * 0.4;
       const x = J.lerp(xl, xr, f);
       const y = J.floorY(x, Z);
-      const len = (V.floor - V.surf0) * (side < 0.86 ? 0.5 + R() * 0.6 : 0.3 + R() * 0.3);
+      const len = (V.floor - V.surf0) * (side < 0.86 ? 0.38 + R() * 0.54 : 0.16 + R() * 0.22);
       const g = 0.75 + R() * 0.35;
       const col = J.fogged([68 * g + R() * 20, 118 * g + R() * 25, 46 * g], Z);
-      Wd.vallis.push({ kind: 'vallis', x, y, Z, sx: J.sx(x, Z), sy: J.sy(y, Z), p: J.pz(Z), len, w: (6 + R() * 4) * u, lean: (f - 0.5) * 0.7 + (R() - 0.5) * 0.4, curl: (R() - 0.5) * 0.5, ph: R() * 6.28, sp: 0.5 + R() * 0.5, twist: R() * 6.28, col: J.rgba(col), colD: J.rgba(J.shade(col, 0.72)), b: 0, bv: 0, stiff: 2.2 + R() });
+      Wd.vallis.push({ kind: 'vallis', x, y, Z, sx: J.sx(x, Z), sy: J.sy(y, Z), p: J.pz(Z), len, w: (6 + R() * 4) * u, lean: (0.5 - f) * 0.8 + (R() - 0.5) * 1.3, curl: (R() - 0.5) * 0.5, ph: R() * 6.28, sp: 0.5 + R() * 0.5, twist: R() * 6.28, col: J.rgba(col), colD: J.rgba(J.shade(col, 0.72)), b: 0, bv: 0, stiff: 2.2 + R() });
     }
 
     // fern clump at the driftwood foot (companion's favourite hiding place)
@@ -129,6 +129,21 @@
     const rb = Wd.rocks[0];
     makeClump('anubias', rb.x - rb.r * 0.8, J.floorY(rb.x - rb.r * 0.8, rb.Z - rb.r * 0.6), rb.Z - rb.r * 0.6, 7, [28, 40], [17, 23], -Math.PI / 2 + 0.2, 1.1, [36, 80, 40], R);
 
+    // Stagger rosettes down each bank, leaving a sandy opening in the middle.
+    const banks = J.seeded(729);
+    for (const side of [0, 1]) {
+      for (let i = 0; i < Math.round((V.portrait ? 11 : 21) * q); i++) {
+        const depth = banks(), Z = D * (0.08 + depth * 0.68);
+        const extent = (0.14 + depth * 0.26) * banks();
+        const x = J.ux((side ? 1 - extent : extent) * W, Z);
+        const size = (0.35 + depth) * (0.7 + banks() * 0.65);
+        const fern = i % 3 !== 0;
+        makeClump(fern ? 'fern' : 'anubias', x, J.floorY(x, Z), Z, 10,
+          [66 * size, 144 * size], fern ? [13, 24] : [24, 39],
+          -Math.PI / 2 + (side ? -0.16 : 0.16), 1.28, [46, 112, 58], banks);
+      }
+    }
+
     // dwarf hairgrass in the foreground
     const nT = Math.round((V.portrait ? 16 : 22) * q);
     for (let i = 0; i < nT; i++) {
@@ -142,7 +157,7 @@
 
     // stem plants (3D view): red ludwigia, pink rotala and green bacopa clusters for colour
     Wd.stems = [];
-    const stemDefs = V.portrait ? [[0.07, 0.7, 'red'], [0.93, 0.66, 'pink'], [0.6, 0.74, 'green'], [0.2, 0.62, 'pink']] : [[0.05, 0.72, 'red'], [0.27, 0.8, 'green'], [0.9, 0.7, 'pink'], [0.66, 0.78, 'red'], [0.45, 0.86, 'pink']];
+    const stemDefs = V.portrait ? [[0.07, 0.7, 'red'], [0.93, 0.66, 'pink'], [0.6, 0.74, 'green'], [0.2, 0.62, 'pink']] : [[0.05, 0.72, 'red'], [0.27, 0.8, 'green'], [0.9, 0.7, 'pink'], [0.66, 0.78, 'red'], [0.84, 0.86, 'pink']];
     for (const [fx, fz, type] of stemDefs) {
       const Z0 = fz * V.D, x0 = J.ux(W * fx, Z0), stems = [];
       const n = Math.round(8 * q);
@@ -357,7 +372,7 @@
     const bg = (Wd.bg = J.makeCanvas(W * rs, H * rs)), g = bg.getContext('2d');
     g.setTransform(rs, 0, 0, rs, 0, 0);
     const wall = g.createLinearGradient(0, 0, 0, H);
-    wall.addColorStop(0, '#3d7f7c'); wall.addColorStop(0.35, '#2a6764'); wall.addColorStop(0.75, '#1d4e4c'); wall.addColorStop(1, '#173f3c');
+    wall.addColorStop(0, '#21949f'); wall.addColorStop(0.35, '#105775'); wall.addColorStop(0.75, '#07364d'); wall.addColorStop(1, '#031e2b');
     g.fillStyle = wall; g.fillRect(0, 0, W, H);
     // soft light falloff from the top
     const lg = g.createRadialGradient(W * 0.45, -H * 0.1, 0, W * 0.45, -H * 0.1, H * 0.9);
